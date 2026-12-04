@@ -76,11 +76,61 @@ class BookingWorkflow
     }
 
     /**
+     * Return the immediate next stage in the active workflow, or null if terminal/unknown.
+     */
+    public static function nextStage(string $status): ?string
+    {
+        $keys = array_keys(self::PROGRESS_STAGES);
+        $idx = array_search($status, $keys, true);
+        if ($idx === false || $idx >= count($keys) - 1) {
+            return null;
+        }
+        return $keys[$idx + 1];
+    }
+
+    /**
      * Determine if a customer can still cancel their own booking.
      */
     public static function canCustomerCancel(string $status): bool
     {
         return in_array($status, ['Pending', 'Confirmed'], true);
+    }
+
+    /**
+     * Determine if a customer can reschedule their appointment date/time.
+     */
+    public static function canCustomerReschedule(string $status): bool
+    {
+        return in_array($status, ['Pending', 'Confirmed'], true);
+    }
+
+    /**
+     * Determine if a customer can post a follow-up message/note to the shop on this booking.
+     */
+    public static function canCustomerMessage(string $status): bool
+    {
+        return in_array($status, ['Pending', 'Confirmed', 'Checked In', 'In Progress', 'Quality Check', 'Ready for Pickup'], true);
+    }
+
+    /**
+     * Validate a customer reschedule request (date + time slot).
+     *
+     * @return string[]
+     */
+    public static function validateReschedulePayload(string $preferredDate, string $preferredTime): array
+    {
+        $errors = [];
+        $preferredDate = trim($preferredDate);
+        $preferredTime = trim($preferredTime);
+
+        if (!TransactionCalculator::isValidCalendarDate($preferredDate)) {
+            $errors[] = 'Please select a valid appointment date.';
+        }
+        if ($preferredTime === '' || !array_key_exists($preferredTime, self::TIME_SLOTS)) {
+            $errors[] = 'Please select a valid appointment time slot.';
+        }
+
+        return $errors;
     }
 
     /**

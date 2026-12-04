@@ -5,6 +5,7 @@ require_once __DIR__ . '/../includes/header.php';
 requireCustomer();
 
 use VMS\Services\BookingWorkflow;
+use VMS\Services\TransactionCalculator;
 
 $customerId = (int) $_SESSION['user_id'];
 $statusFilter = trim((string) ($_GET['status'] ?? ''));
@@ -13,9 +14,11 @@ $bookings = [];
 try {
     $pdo = Database::getInstance();
     $sql = "
-        SELECT sb.*, u.full_name AS shop_name
+        SELECT sb.*, u.full_name AS shop_name,
+               ct.reference_no AS invoice_ref, ct.payment_status AS invoice_status
         FROM service_bookings sb
         JOIN users u ON sb.shop_owner_id = u.id
+        LEFT JOIN customer_transactions ct ON sb.transaction_id = ct.id
         WHERE sb.customer_id = ?
     ";
     $params = [$customerId];
@@ -105,6 +108,13 @@ try {
                                     <?php else: ?>
                                         <span class="text-muted small">Pending quote</span>
                                     <?php endif; ?>
+                                    <?php if (!empty($b['invoice_status'])): ?>
+                                        <div>
+                                            <span class="badge <?php echo TransactionCalculator::statusBadgeClass($b['invoice_status']); ?> rounded-pill" style="font-size: 0.7rem;">
+                                                Invoice: <?php echo htmlspecialchars($b['invoice_status']); ?>
+                                            </span>
+                                        </div>
+                                    <?php endif; ?>
                                 </td>
                                 <td style="min-width: 130px;">
                                     <div class="d-flex align-items-center gap-2">
@@ -115,7 +125,12 @@ try {
                                     </div>
                                 </td>
                                 <td><span class="badge <?php echo $badge; ?> rounded-pill px-3"><?php echo htmlspecialchars($b['status']); ?></span></td>
-                                <td class="text-end pe-4">
+                                <td class="text-end pe-4 text-nowrap">
+                                    <?php if (in_array($b['status'], ['Completed', 'Cancelled'], true)): ?>
+                                        <a href="<?php echo BASE_URL; ?>customer/book.php?rebook=<?php echo (int) $b['id']; ?>" class="btn btn-sm btn-outline-secondary me-1" title="Book this service again">
+                                            <i class="bi bi-arrow-repeat"></i>
+                                        </a>
+                                    <?php endif; ?>
                                     <a href="<?php echo BASE_URL; ?>customer/track.php?id=<?php echo (int) $b['id']; ?>" class="btn btn-sm btn-primary">
                                         <i class="bi bi-broadcast me-1"></i> Track
                                     </a>

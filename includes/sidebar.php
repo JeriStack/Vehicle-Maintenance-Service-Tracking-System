@@ -1,5 +1,20 @@
 <?php
 // includes/sidebar.php
+$sidebarPendingBookings = 0;
+if (isset($_SESSION['user_id'], $_SESSION['role'])) {
+    try {
+        $sbPdo = Database::getInstance();
+        if ($_SESSION['role'] === 'user') {
+            $sbStmt = $sbPdo->prepare("SELECT COUNT(*) FROM service_bookings WHERE shop_owner_id = ? AND status = 'Pending'");
+            $sbStmt->execute([(int) $_SESSION['user_id']]);
+            $sidebarPendingBookings = (int) $sbStmt->fetchColumn();
+        } elseif ($_SESSION['role'] === 'admin') {
+            $sidebarPendingBookings = (int) $sbPdo->query("SELECT COUNT(*) FROM service_bookings WHERE status = 'Pending'")->fetchColumn();
+        }
+    } catch (Throwable $e) {
+        $sidebarPendingBookings = 0;
+    }
+}
 ?>
 <!-- Sidebar -->
 <div class="sidebar border-end bg-dark text-white" id="sidebar-wrapper">
@@ -33,6 +48,13 @@
             
             <a href="<?php echo BASE_URL; ?>admin/services.php" class="list-group-item list-group-item-action bg-transparent text-white border-0 py-3 <?php echo strpos($_SERVER['REQUEST_URI'], 'admin/services') !== false ? 'active' : ''; ?>" data-bs-toggle="tooltip" data-bs-placement="right" title="Service Records">
                 <i class="bi bi-tools me-2"></i> <span class="nav-text">Service Records</span>
+            </a>
+
+            <a href="<?php echo BASE_URL; ?>admin/bookings.php" class="list-group-item list-group-item-action bg-transparent text-white border-0 py-3 d-flex align-items-center justify-content-between <?php echo strpos($_SERVER['REQUEST_URI'], 'admin/bookings') !== false ? 'active' : ''; ?>" data-bs-toggle="tooltip" data-bs-placement="right" title="Customer Bookings">
+                <span><i class="bi bi-calendar2-check me-2"></i> <span class="nav-text">Bookings</span></span>
+                <?php if ($sidebarPendingBookings > 0): ?>
+                    <span class="badge bg-warning text-dark rounded-pill nav-text"><?php echo $sidebarPendingBookings; ?></span>
+                <?php endif; ?>
             </a>
             
             <a href="<?php echo BASE_URL; ?>admin/maintenance.php" class="list-group-item list-group-item-action bg-transparent text-white border-0 py-3 <?php echo strpos($_SERVER['REQUEST_URI'], 'admin/maintenance') !== false ? 'active' : ''; ?>" data-bs-toggle="tooltip" data-bs-placement="right" title="Maintenance">
@@ -83,8 +105,11 @@
                 <i class="bi bi-tools me-2"></i> <span class="nav-text">Service Records</span>
             </a>
 
-            <a href="<?php echo BASE_URL; ?>bookings/index.php" class="list-group-item list-group-item-action bg-transparent text-white border-0 py-3 <?php echo strpos($_SERVER['REQUEST_URI'], 'bookings') !== false ? 'active' : ''; ?>" data-bs-toggle="tooltip" data-bs-placement="right" title="Customer Bookings">
-                <i class="bi bi-calendar2-check me-2"></i> <span class="nav-text">Bookings</span>
+            <a href="<?php echo BASE_URL; ?>bookings/index.php" class="list-group-item list-group-item-action bg-transparent text-white border-0 py-3 d-flex align-items-center justify-content-between <?php echo strpos($_SERVER['REQUEST_URI'], 'bookings') !== false ? 'active' : ''; ?>" data-bs-toggle="tooltip" data-bs-placement="right" title="Customer Bookings">
+                <span><i class="bi bi-calendar2-check me-2"></i> <span class="nav-text">Bookings</span></span>
+                <?php if ($sidebarPendingBookings > 0): ?>
+                    <span class="badge bg-warning text-dark rounded-pill nav-text"><?php echo $sidebarPendingBookings; ?></span>
+                <?php endif; ?>
             </a>
 
             <a href="<?php echo BASE_URL; ?>transactions/index.php" class="list-group-item list-group-item-action bg-transparent text-white border-0 py-3 <?php echo strpos($_SERVER['REQUEST_URI'], 'transactions') !== false ? 'active' : ''; ?>" data-bs-toggle="tooltip" data-bs-placement="right" title="Customer Transactions">

@@ -97,4 +97,40 @@ class BookingWorkflowTest extends TestCase
         $this->assertSame('bi-wrench-adjustable', BookingWorkflow::stageIcon('In Progress'));
         $this->assertSame('bi-check-circle-fill', BookingWorkflow::stageIcon('Completed'));
     }
+
+    public function testNextStageProgressionAndTerminals(): void
+    {
+        $this->assertSame('Confirmed', BookingWorkflow::nextStage('Pending'));
+        $this->assertSame('Checked In', BookingWorkflow::nextStage('Confirmed'));
+        $this->assertSame('In Progress', BookingWorkflow::nextStage('Checked In'));
+        $this->assertSame('Quality Check', BookingWorkflow::nextStage('In Progress'));
+        $this->assertSame('Ready for Pickup', BookingWorkflow::nextStage('Quality Check'));
+        $this->assertSame('Completed', BookingWorkflow::nextStage('Ready for Pickup'));
+        $this->assertNull(BookingWorkflow::nextStage('Completed'));
+        $this->assertNull(BookingWorkflow::nextStage('Cancelled'));
+        $this->assertNull(BookingWorkflow::nextStage('Unknown'));
+    }
+
+    public function testCustomerRescheduleAndMessagePermissions(): void
+    {
+        $this->assertTrue(BookingWorkflow::canCustomerReschedule('Pending'));
+        $this->assertTrue(BookingWorkflow::canCustomerReschedule('Confirmed'));
+        $this->assertFalse(BookingWorkflow::canCustomerReschedule('Checked In'));
+        $this->assertFalse(BookingWorkflow::canCustomerReschedule('Completed'));
+        $this->assertFalse(BookingWorkflow::canCustomerReschedule('Cancelled'));
+
+        $this->assertTrue(BookingWorkflow::canCustomerMessage('Pending'));
+        $this->assertTrue(BookingWorkflow::canCustomerMessage('In Progress'));
+        $this->assertTrue(BookingWorkflow::canCustomerMessage('Ready for Pickup'));
+        $this->assertFalse(BookingWorkflow::canCustomerMessage('Completed'));
+        $this->assertFalse(BookingWorkflow::canCustomerMessage('Cancelled'));
+    }
+
+    public function testValidateReschedulePayload(): void
+    {
+        $this->assertSame([], BookingWorkflow::validateReschedulePayload('2026-12-15', '14:00'));
+
+        $errors = BookingWorkflow::validateReschedulePayload('2026-02-30', '22:00');
+        $this->assertSame(2, count($errors));
+    }
 }

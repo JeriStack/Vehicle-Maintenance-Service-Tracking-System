@@ -7,7 +7,7 @@ require_once __DIR__ . '/../helpers/websocket_helper.php';
 use VMS\Core\Csrf;
 use VMS\Services\TransactionCalculator;
 
-requireLogin();
+requireUser();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header("Location: " . BASE_URL . "transactions/index.php");
@@ -322,10 +322,51 @@ try {
             $paymentNotes !== '' ? mb_substr($paymentNotes, 0, 255) : (isset($_POST['mark_full_paid']) ? 'Marked as fully paid' : null),
         ]);
 
+        // If this transaction is linked to a customer service booking, notify the customer and append a timeline entry
+        $linkedBooking = null;
+        $bStmt = $pdo->prepare("SELECT id, booking_code, customer_id, status, progress_percent FROM service_bookings WHERE transaction_id = ? LIMIT 1");
+        $bStmt->execute([$txId]);
+        $linkedBooking = $bStmt->fetch() ?: null;
+
+        if ($linkedBooking) {
+            $payNote = "Payment of ₱" . number_format($recordedAmount, 2) . " via {$paymentMethod} received on invoice {$tx['reference_no']} (Status: {$newStatus}).";
+            $tStmt = $pdo->prepare("
+                INSERT INTO service_booking_updates (booking_id, updated_by_user_id, status, progress_percent, note)
+                VALUES (?, ?, ?, ?, ?)
+            ");
+            $tStmt->execute([
+                (int) $linkedBooking['id'],
+                $userId,
+                $linkedBooking['status'],
+                (int) $linkedBooking['progress_percent'],
+                $payNote,
+            ]);
+
+            $cNotif = $pdo->prepare("
+                INSERT INTO notifications (user_id, type, title, message, is_read)
+                VALUES (?, 'PAYMENT', ?, ?, 0)
+            ");
+            $cNotif->execute([
+                (int) $linkedBooking['customer_id'],
+                "Payment Confirmed ({$tx['reference_no']})",
+                $payNote,
+            ]);
+        }
+
         $logStmt = $pdo->prepare("INSERT INTO audit_logs (user_id, action, table_name, record_id) VALUES (?, ?, ?, ?)");
         $logStmt->execute([$userId, "Recorded payment of ₱" . number_format($recordedAmount, 2) . " on {$tx['reference_no']} ({$newStatus})", 'customer_transactions', $txId]);
 
         $pdo->commit();
+
+        if ($linkedBooking) {
+            WebSocketHelper::notifyUser((int) $linkedBooking['customer_id'], 'PAYMENT_RECEIVED', [
+                'booking_id'   => (int) $linkedBooking['id'],
+                'booking_code' => $linkedBooking['booking_code'],
+                'reference_no' => $tx['reference_no'],
+                'paid_amount'  => $recordedAmount,
+                'status'       => $newStatus,
+            ]);
+        }
 
         WebSocketHelper::notifyUser($userId, 'TRANSACTION_PAYMENT_RECORDED', [
             'id'           => $txId,

@@ -4,6 +4,8 @@ $pageTitle = 'View User Details';
 require_once __DIR__ . '/../includes/header.php';
 requireAdmin();
 
+use VMS\Services\BookingWorkflow;
+
 $userId = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 if (!$userId) {
     $_SESSION['flash_error'] = "Invalid user ID.";
@@ -18,7 +20,8 @@ try {
     $stmt = $pdo->prepare("
         SELECT u.*, 
                (SELECT COUNT(*) FROM vehicles WHERE user_id = u.id) as vehicle_count,
-               (SELECT COUNT(*) FROM service_records sr JOIN vehicles v ON sr.vehicle_id = v.id WHERE v.user_id = u.id) as service_count
+               (SELECT COUNT(*) FROM service_records sr JOIN vehicles v ON sr.vehicle_id = v.id WHERE v.user_id = u.id) as service_count,
+               (SELECT COUNT(*) FROM service_bookings WHERE customer_id = u.id OR shop_owner_id = u.id) as booking_count
         FROM users u WHERE id = ?
     ");
     $stmt->execute([$userId]);
@@ -46,6 +49,19 @@ try {
     ");
     $sStmt->execute([$userId]);
     $services = $sStmt->fetchAll();
+
+    // Get user service bookings (as customer or as shop owner)
+    $bStmt = $pdo->prepare("
+        SELECT sb.*, c.full_name AS customer_name, o.full_name AS owner_name
+        FROM service_bookings sb
+        JOIN users c ON sb.customer_id = c.id
+        JOIN users o ON sb.shop_owner_id = o.id
+        WHERE sb.customer_id = ? OR sb.shop_owner_id = ?
+        ORDER BY sb.created_at DESC
+        LIMIT 15
+    ");
+    $bStmt->execute([$userId, $userId]);
+    $userBookings = $bStmt->fetchAll();
     
 } catch (PDOException $e) {
     error_log("Admin User View Error: " . $e->getMessage(), 3, __DIR__ . '/../logs/app.log');
@@ -89,9 +105,13 @@ try {
                         <span class="text-muted">Vehicles</span>
                         <span class="badge bg-light text-dark rounded-pill"><?php echo $user['vehicle_count']; ?></span>
                     </li>
-                    <li class="list-group-item px-0 d-flex justify-content-between align-items-center border-bottom-0">
+                    <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
                         <span class="text-muted">Services</span>
                         <span class="badge bg-light text-dark rounded-pill"><?php echo $user['service_count']; ?></span>
+                    </li>
+                    <li class="list-group-item px-0 d-flex justify-content-between align-items-center border-bottom-0">
+                        <span class="text-muted">Bookings</span>
+                        <span class="badge bg-light text-dark rounded-pill"><?php echo (int) ($user['booking_count'] ?? 0); ?></span>
                     </li>
                 </ul>
             </div>
@@ -112,17 +132,22 @@ try {
             <div class="card-header bg-white border-bottom pt-3 pb-0">
                 <ul class="nav nav-tabs border-bottom-0" id="userTabs" role="tablist">
                     <li class="nav-item" role="presentation">
-                        <button class="nav-link active text-dark fw-medium" id="vehicles-tab" data-bs-toggle="tab" data-bs-target="#vehicles" type="button" role="tab" aria-controls="vehicles" aria-selected="true">Vehicles</button>
+                        <button class="nav-link <?php echo $user['role'] !== 'customer' ? 'active' : ''; ?> text-dark fw-medium" id="vehicles-tab" data-bs-toggle="tab" data-bs-target="#vehicles" type="button" role="tab" aria-controls="vehicles" aria-selected="<?php echo $user['role'] !== 'customer' ? 'true' : 'false'; ?>">Vehicles</button>
                     </li>
                     <li class="nav-item" role="presentation">
                         <button class="nav-link text-dark fw-medium" id="services-tab" data-bs-toggle="tab" data-bs-target="#services" type="button" role="tab" aria-controls="services" aria-selected="false">Recent Services</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link <?php echo $user['role'] === 'customer' ? 'active' : ''; ?> text-dark fw-medium" id="bookings-tab" data-bs-toggle="tab" data-bs-target="#bookings" type="button" role="tab" aria-controls="bookings" aria-selected="<?php echo $user['role'] === 'customer' ? 'true' : 'false'; ?>">
+                            Service Bookings <span class="badge bg-primary rounded-pill ms-1"><?php echo count($userBookings); ?></span>
+                        </button>
                     </li>
                 </ul>
             </div>
             <div class="card-body">
                 <div class="tab-content" id="userTabsContent">
                     <!-- Vehicles Tab -->
-                    <div class="tab-pane fade show active" id="vehicles" role="tabpanel" aria-labelledby="vehicles-tab">
+                    <div class="tab-pane fade <?php echo $user['role'] !== 'customer' ? 'show active' : ''; ?>" id="vehicles" role="tabpanel" aria-labelledby="vehicles-tab">
                         <?php if (empty($vehicles)): ?>
                             <div class="text-center text-muted p-4">
                                 <i class="bi bi-car-front fs-2 d-block mb-2"></i>
@@ -198,6 +223,55 @@ try {
                                                     <?php else: ?>
                                                         <span class="badge bg-warning text-dark rounded-pill px-2"><?php echo htmlspecialchars($s['status']); ?></span>
                                                     <?php endif; ?>
+                                                </td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+
+                    <!-- Service Bookings Tab -->
+                    <div class="tab-pane fade <?php echo $user['role'] === 'customer' ? 'show active' : ''; ?>" id="bookings" role="tabpanel" aria-labelledby="bookings-tab">
+                        <?php if (empty($userBookings)): ?>
+                            <div class="text-center text-muted p-4">
+                                <i class="bi bi-calendar2-check fs-2 d-block mb-2"></i>
+                                No service bookings found for this account.
+                            </div>
+                        <?php else: ?>
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Code</th>
+                                            <th>Role</th>
+                                            <th>Counterparty</th>
+                                            <th>Service &amp; Vehicle</th>
+                                            <th>Progress</th>
+                                            <th>Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach ($userBookings as $ub): ?>
+                                            <?php $isCust = ((int) $ub['customer_id'] === (int) $user['id']); ?>
+                                            <tr>
+                                                <td class="fw-semibold text-dark"><?php echo htmlspecialchars($ub['booking_code']); ?></td>
+                                                <td>
+                                                    <span class="badge <?php echo $isCust ? 'bg-info text-dark' : 'bg-secondary'; ?> rounded-pill">
+                                                        <?php echo $isCust ? 'Customer' : 'Shop Owner'; ?>
+                                                    </span>
+                                                </td>
+                                                <td><?php echo htmlspecialchars($isCust ? $ub['owner_name'] : $ub['customer_name']); ?></td>
+                                                <td>
+                                                    <div class="fw-medium text-dark"><?php echo htmlspecialchars($ub['service_type']); ?></div>
+                                                    <div class="small text-muted"><?php echo htmlspecialchars($ub['vehicle_make'] . ' ' . $ub['vehicle_model'] . ' (' . $ub['plate_number'] . ')'); ?></div>
+                                                </td>
+                                                <td><?php echo (int) $ub['progress_percent']; ?>%</td>
+                                                <td>
+                                                    <span class="badge <?php echo BookingWorkflow::statusBadgeClass($ub['status']); ?> rounded-pill px-2">
+                                                        <?php echo htmlspecialchars($ub['status']); ?>
+                                                    </span>
                                                 </td>
                                             </tr>
                                         <?php endforeach; ?>

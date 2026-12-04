@@ -6,6 +6,7 @@ requireUser();
 
 use VMS\Core\Csrf;
 use VMS\Services\BookingWorkflow;
+use VMS\Services\TransactionCalculator;
 
 $ownerId = (int) $_SESSION['user_id'];
 $bookingId = isset($_GET['id']) && is_numeric($_GET['id']) ? (int) $_GET['id'] : 0;
@@ -18,6 +19,7 @@ if ($bookingId <= 0) {
 
 $booking = null;
 $updates = [];
+$linkedTx = null;
 
 try {
     $pdo = Database::getInstance();
@@ -47,6 +49,12 @@ try {
     $uStmt->execute([$bookingId]);
     $updates = $uStmt->fetchAll();
 
+    if (!empty($booking['transaction_id'])) {
+        $txStmt = $pdo->prepare("SELECT * FROM customer_transactions WHERE id = ? AND user_id = ? LIMIT 1");
+        $txStmt->execute([(int) $booking['transaction_id'], $ownerId]);
+        $linkedTx = $txStmt->fetch() ?: null;
+    }
+
 } catch (PDOException $e) {
     error_log("Shop Booking Manage Error: " . $e->getMessage(), 3, __DIR__ . '/../logs/app.log');
     $_SESSION['flash_error'] = "Failed to load booking.";
@@ -55,6 +63,9 @@ try {
 }
 
 $badgeClass = BookingWorkflow::statusBadgeClass($booking['status']);
+$nextStage = BookingWorkflow::nextStage($booking['status']);
+$isTerminal = in_array($booking['status'], ['Completed', 'Cancelled'], true);
+$allowedStatuses = BookingWorkflow::allowedOwnerStatuses($booking['status']);
 $estCompletionInput = !empty($booking['estimated_completion'])
     ? date('Y-m-d\TH:i', strtotime($booking['estimated_completion']))
     : '';
@@ -65,7 +76,18 @@ $estCompletionInput = !empty($booking['estimated_completion'])
         <h1 class="h3 mb-0 fw-bold text-dark">Manage Booking <?php echo htmlspecialchars($booking['booking_code']); ?></h1>
         <span class="badge <?php echo $badgeClass; ?> rounded-pill px-3 mt-1"><?php echo htmlspecialchars($booking['status']); ?> (<?php echo (int) $booking['progress_percent']; ?>%)</span>
     </div>
-    <div class="d-flex gap-2">
+    <div class="d-flex flex-wrap gap-2">
+        <?php if ($nextStage !== null): ?>
+            <form action="<?php echo BASE_URL; ?>actions/booking_action.php" method="POST" class="d-inline">
+                <?php echo Csrf::field(); ?>
+                <input type="hidden" name="action" value="quick_advance">
+                <input type="hidden" name="booking_id" value="<?php echo (int) $booking['id']; ?>">
+                <input type="hidden" name="return_to" value="manage">
+                <button type="submit" class="btn btn-primary shadow-sm">
+                    <i class="bi bi-fast-forward-fill me-1"></i> Advance to <?php echo htmlspecialchars($nextStage); ?> (<?php echo BookingWorkflow::progressForStatus($nextStage); ?>%)
+                </button>
+            </form>
+        <?php endif; ?>
         <?php if (!empty($booking['transaction_id'])): ?>
             <a href="<?php echo BASE_URL; ?>transactions/view.php?id=<?php echo (int) $booking['transaction_id']; ?>" class="btn btn-success">
                 <i class="bi bi-receipt me-1"></i> View Linked Invoice
@@ -94,6 +116,12 @@ $estCompletionInput = !empty($booking['estimated_completion'])
                 <h6 class="mb-0 fw-bold text-dark"><i class="bi bi-sliders me-2 text-primary"></i>Update Live Service Progress</h6>
             </div>
             <div class="card-body p-4">
+                <?php if ($isTerminal): ?>
+                    <div class="alert <?php echo $booking['status'] === 'Completed' ? 'alert-success' : 'alert-danger'; ?> mb-0">
+                        <i class="bi <?php echo BookingWorkflow::stageIcon($booking['status']); ?> me-2"></i>
+                        This booking is marked <strong><?php echo htmlspecialchars($booking['status']); ?></strong> and its service stage is locked.
+                    </div>
+                <?php else: ?>
                 <form action="<?php echo BASE_URL; ?>actions/booking_action.php" method="POST">
                     <?php echo Csrf::field(); ?>
                     <input type="hidden" name="action" value="update_progress">
@@ -103,7 +131,7 @@ $estCompletionInput = !empty($booking['estimated_completion'])
                         <div class="col-md-6 mb-3">
                             <label for="status" class="form-label fw-medium">Service Stage <span class="text-danger">*</span></label>
                             <select class="form-select" id="status" name="status" required>
-                                <?php foreach (BookingWorkflow::STATUSES as $st): ?>
+                                <?php foreach ($allowedStatuses as $st): ?>
                                     <option value="<?php echo $st; ?>" <?php echo $booking['status'] === $st ? 'selected' : ''; ?>>
                                         <?php echo $st; ?> (<?php echo BookingWorkflow::progressForStatus($st); ?>%)
                                     </option>
@@ -138,6 +166,7 @@ $estCompletionInput = !empty($booking['estimated_completion'])
                         </button>
                     </div>
                 </form>
+                <?php endif; ?>
             </div>
         </div>
 
@@ -218,6 +247,43 @@ $estCompletionInput = !empty($booking['estimated_completion'])
                 <?php endif; ?>
             </div>
         </div>
+
+        <?php if ($linkedTx): ?>
+            <?php
+                $txBalance = TransactionCalculator::calculateBalance((float) $linkedTx['amount'], (float) $linkedTx['amount_paid'], $linkedTx['payment_status']);
+            ?>
+            <div class="card shadow-sm border-0 mt-4">
+                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0 fw-bold text-dark"><i class="bi bi-receipt-cutoff text-success me-2"></i>Linked Invoice</h6>
+                    <span class="badge <?php echo TransactionCalculator::statusBadgeClass($linkedTx['payment_status']); ?> rounded-pill">
+                        <?php echo htmlspecialchars($linkedTx['payment_status']); ?>
+                    </span>
+                </div>
+                <div class="card-body">
+                    <ul class="list-group list-group-flush small mb-3">
+                        <li class="list-group-item px-0 d-flex justify-content-between">
+                            <span class="text-muted">Reference</span>
+                            <strong class="text-dark"><?php echo htmlspecialchars($linkedTx['reference_no']); ?></strong>
+                        </li>
+                        <li class="list-group-item px-0 d-flex justify-content-between">
+                            <span class="text-muted">Total Billed</span>
+                            <span class="fw-semibold">₱<?php echo number_format((float) $linkedTx['amount'], 2); ?></span>
+                        </li>
+                        <li class="list-group-item px-0 d-flex justify-content-between">
+                            <span class="text-muted">Paid</span>
+                            <span class="text-success fw-semibold">₱<?php echo number_format((float) $linkedTx['amount_paid'], 2); ?></span>
+                        </li>
+                        <li class="list-group-item px-0 d-flex justify-content-between border-bottom-0">
+                            <span class="text-muted">Balance</span>
+                            <strong class="<?php echo $txBalance > 0 ? 'text-danger' : 'text-success'; ?>">₱<?php echo number_format($txBalance, 2); ?></strong>
+                        </li>
+                    </ul>
+                    <a href="<?php echo BASE_URL; ?>transactions/view.php?id=<?php echo (int) $linkedTx['id']; ?>" class="btn btn-outline-success btn-sm w-100">
+                        <i class="bi bi-cash-coin me-1"></i> <?php echo $txBalance > 0 ? 'Record Payment / View Invoice' : 'View Paid Receipt'; ?>
+                    </a>
+                </div>
+            </div>
+        <?php endif; ?>
     </div>
 </div>
 

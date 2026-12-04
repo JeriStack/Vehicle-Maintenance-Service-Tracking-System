@@ -4,7 +4,9 @@ $pageTitle = 'Customer Service Bookings';
 require_once __DIR__ . '/../includes/header.php';
 requireUser();
 
+use VMS\Core\Csrf;
 use VMS\Services\BookingWorkflow;
+use VMS\Services\TransactionCalculator;
 
 $ownerId = (int) $_SESSION['user_id'];
 $search = trim((string) ($_GET['q'] ?? ''));
@@ -37,9 +39,11 @@ try {
     }
 
     $sql = "
-        SELECT sb.*, c.full_name AS customer_name, c.phone AS customer_phone, c.email AS customer_email
+        SELECT sb.*, c.full_name AS customer_name, c.phone AS customer_phone, c.email AS customer_email,
+               ct.reference_no AS invoice_ref, ct.payment_status AS invoice_status
         FROM service_bookings sb
         JOIN users c ON sb.customer_id = c.id
+        LEFT JOIN customer_transactions ct ON sb.transaction_id = ct.id
         WHERE sb.shop_owner_id = ?
     ";
     $params = [$ownerId];
@@ -172,6 +176,7 @@ try {
                             <th>Service &amp; Vehicle</th>
                             <th>Progress</th>
                             <th>Status</th>
+                            <th>Billing</th>
                             <th class="text-end pe-4">Manage</th>
                         </tr>
                     </thead>
@@ -200,7 +205,27 @@ try {
                                     </div>
                                 </td>
                                 <td><span class="badge <?php echo $badge; ?> rounded-pill px-3"><?php echo htmlspecialchars($b['status']); ?></span></td>
-                                <td class="text-end pe-4">
+                                <td>
+                                    <?php if (!empty($b['invoice_ref'])): ?>
+                                        <a href="<?php echo BASE_URL; ?>transactions/view.php?id=<?php echo (int) $b['transaction_id']; ?>" class="badge <?php echo TransactionCalculator::statusBadgeClass($b['invoice_status']); ?> rounded-pill text-decoration-none">
+                                            <?php echo htmlspecialchars($b['invoice_status']); ?>
+                                        </a>
+                                    <?php else: ?>
+                                        <span class="small text-muted">—</span>
+                                    <?php endif; ?>
+                                </td>
+                                <td class="text-end pe-4 text-nowrap">
+                                    <?php if ($b['status'] === 'Pending'): ?>
+                                        <form action="<?php echo BASE_URL; ?>actions/booking_action.php" method="POST" class="d-inline me-1">
+                                            <?php echo Csrf::field(); ?>
+                                            <input type="hidden" name="action" value="quick_advance">
+                                            <input type="hidden" name="booking_id" value="<?php echo (int) $b['id']; ?>">
+                                            <input type="hidden" name="return_to" value="index">
+                                            <button type="submit" class="btn btn-sm btn-success" title="Confirm Booking">
+                                                <i class="bi bi-check-lg"></i> Confirm
+                                            </button>
+                                        </form>
+                                    <?php endif; ?>
                                     <a href="<?php echo BASE_URL; ?>bookings/manage.php?id=<?php echo (int) $b['id']; ?>" class="btn btn-sm btn-primary">
                                         <i class="bi bi-sliders me-1"></i> Update
                                     </a>
