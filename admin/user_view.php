@@ -189,7 +189,7 @@ try {
                                                     <div class="small text-muted"><?php echo htmlspecialchars($s['plate_number']); ?></div>
                                                 </td>
                                                 <td><?php echo htmlspecialchars($s['service_type']); ?></td>
-                                                <td>$<?php echo number_format($s['cost'], 2); ?></td>
+                                                <td>₱<?php echo number_format($s['cost'], 2); ?></td>
                                                 <td>
                                                     <?php if ($s['status'] === 'Completed'): ?>
                                                         <span class="badge bg-success rounded-pill px-2">Completed</span>

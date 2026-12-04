@@ -102,7 +102,7 @@ try {
                         </tr>
                         <tr>
                             <td class="text-muted fw-bold py-3">Total Maintenance Cost</td>
-                            <td class="text-end fw-bold py-3 fs-4 text-primary">$<?php echo number_format($totals['total_cost'] ?? 0, 2); ?></td>
+                            <td class="text-end fw-bold py-3 fs-4 text-primary">₱<?php echo number_format($totals['total_cost'] ?? 0, 2); ?></td>
                         </tr>
                     </tbody>
                 </table>

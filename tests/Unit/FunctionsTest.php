@@ -9,10 +9,10 @@ require_once __DIR__ . '/../../includes/functions.php';
 class FunctionsTest extends TestCase {
 
     public function testFormatCurrency() {
-        $this->assertEquals('$150.00', formatCurrency(150));
-        $this->assertEquals('$1,250.50', formatCurrency(1250.5));
-        $this->assertEquals('$0.00', formatCurrency(0));
-        $this->assertEquals('$99.99', formatCurrency('99.99'));
+        $this->assertEquals('₱150.00', formatCurrency(150));
+        $this->assertEquals('₱1,250.50', formatCurrency(1250.5));
+        $this->assertEquals('₱0.00', formatCurrency(0));
+        $this->assertEquals('₱99.99', formatCurrency('99.99'));
     }
 
     public function testSafeString() {

@@ -7,7 +7,7 @@ require_once __DIR__ . '/../helpers/date_helper.php';
  * Common formatting for currency
  */
 function formatCurrency($amount) {
-    return '$' . number_format((float)$amount, 2);
+    return '₱' . number_format((float)$amount, 2);
 }
 
 /**

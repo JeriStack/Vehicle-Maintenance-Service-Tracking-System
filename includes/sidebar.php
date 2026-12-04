@@ -62,6 +62,10 @@
             <a href="<?php echo BASE_URL; ?>services/index.php" class="list-group-item list-group-item-action bg-transparent text-white border-0 py-3 <?php echo strpos($_SERVER['REQUEST_URI'], 'services') !== false ? 'active' : ''; ?>" data-bs-toggle="tooltip" data-bs-placement="right" title="Service Records">
                 <i class="bi bi-tools me-2"></i> <span class="nav-text">Service Records</span>
             </a>
+
+            <a href="<?php echo BASE_URL; ?>transactions/index.php" class="list-group-item list-group-item-action bg-transparent text-white border-0 py-3 <?php echo strpos($_SERVER['REQUEST_URI'], 'transactions') !== false ? 'active' : ''; ?>" data-bs-toggle="tooltip" data-bs-placement="right" title="Customer Transactions">
+                <i class="bi bi-receipt-cutoff me-2"></i> <span class="nav-text">Transactions</span>
+            </a>
             
             <a href="<?php echo BASE_URL; ?>maintenance/index.php" class="list-group-item list-group-item-action bg-transparent text-white border-0 py-3 <?php echo strpos($_SERVER['REQUEST_URI'], 'maintenance') !== false ? 'active' : ''; ?>" data-bs-toggle="tooltip" data-bs-placement="right" title="Maintenance">
                 <i class="bi bi-calendar-check me-2"></i> <span class="nav-text">Maintenance</span>

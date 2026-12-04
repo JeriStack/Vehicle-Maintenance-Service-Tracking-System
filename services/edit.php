@@ -122,7 +122,7 @@ if (empty($_SESSION['csrf_token'])) {
                     <input type="text" class="form-control" id="service_provider" name="service_provider" value="<?php echo htmlspecialchars($service['service_provider'] ?? ''); ?>">
                 </div>
                 <div class="col-md-6 mb-3">
-                    <label for="cost" class="form-label fw-medium">Cost ($) <span class="text-danger">*</span></label>
+                    <label for="cost" class="form-label fw-medium">Cost (₱) <span class="text-danger">*</span></label>
                     <input type="number" class="form-control" id="cost" name="cost" required min="0" step="0.01" value="<?php echo htmlspecialchars($service['cost']); ?>">
                 </div>
             </div>

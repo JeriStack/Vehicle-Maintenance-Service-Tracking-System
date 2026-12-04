@@ -46,8 +46,8 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="card shadow-sm border-0 h-100 hover-elevate">
             <div class="card-body p-4">
                 <div class="d-flex align-items-center mb-3">
-                    <div class="bg-success bg-opacity-10 text-success rounded p-3 me-3">
-                        <i class="bi bi-currency-dollar fs-3"></i>
+                    <div class="bg-success bg-opacity-10 text-success rounded p-3 me-3 d-inline-flex align-items-center justify-content-center" style="width: 56px; height: 56px;">
+                        <span class="fs-3 fw-bold lh-1" aria-hidden="true">₱</span>
                     </div>
                     <h5 class="fw-bold mb-0">Cost Analysis</h5>
                 </div>

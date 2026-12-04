@@ -401,4 +401,61 @@ class DatabaseIntegrationTest extends TestCase
         ")->fetchColumn();
         $this->assertSame(0, $redundantIdx, "Redundant idx_sys_key index on system_settings must be removed");
     }
+
+    /**
+     * 12. Test Customer Transactions Table, FKs, and Unique Reference Constraint (Migration 16)
+     */
+    public function testCustomerTransactionsTableAndConstraints(): void
+    {
+        $exists = self::$testDb->query("SHOW TABLES LIKE 'customer_transactions'")->fetchColumn();
+        $this->assertSame('customer_transactions', $exists, "Table 'customer_transactions' must exist");
+
+        $userId = (int) self::$testDb->query("SELECT id FROM users LIMIT 1")->fetchColumn();
+        $vehId = (int) self::$testDb->query("SELECT id FROM vehicles LIMIT 1")->fetchColumn();
+
+        $ins = self::$testDb->prepare("
+            INSERT INTO customer_transactions (
+                user_id, vehicle_id, reference_no, customer_name, transaction_type,
+                amount, amount_paid, payment_method, payment_status, transaction_date
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ");
+        $ins->execute([$userId, $vehId, 'TXN-20261202-AABBCC', 'Maria Santos', 'Service Billing', 2500.50, 1000.00, 'GCash', 'Partial', '2026-12-02']);
+        $txId = (int) self::$testDb->lastInsertId();
+        $this->assertTrue($txId > 0, "Valid customer transaction insert must succeed");
+
+        $dupRejected = false;
+        try {
+            $ins->execute([$userId, $vehId, 'TXN-20261202-AABBCC', 'Duplicate Ref', 'Parts Sale', 500.00, 500.00, 'Cash', 'Paid', '2026-12-02']);
+        } catch (PDOException $e) {
+            $dupRejected = true;
+        }
+        $this->assertTrue($dupRejected, "Duplicate reference_no must be rejected by unique constraint");
+    }
+
+    /**
+     * 13. Test Customer Transaction Payments Ledger and Cascade Integrity (Migration 17)
+     */
+    public function testCustomerTransactionPaymentsLedger(): void
+    {
+        $exists = self::$testDb->query("SHOW TABLES LIKE 'customer_transaction_payments'")->fetchColumn();
+        $this->assertSame('customer_transaction_payments', $exists, "Table 'customer_transaction_payments' must exist");
+
+        $tx = self::$testDb->query("SELECT id, user_id FROM customer_transactions LIMIT 1")->fetch();
+        $this->assertNotNull($tx, "Parent customer_transactions row should exist");
+
+        $ins = self::$testDb->prepare("
+            INSERT INTO customer_transaction_payments (transaction_id, user_id, amount, payment_method, payment_reference, notes)
+            VALUES (?, ?, ?, ?, ?, ?)
+        ");
+        $ins->execute([$tx['id'], $tx['user_id'], 1000.00, 'GCash', 'GCASH-998877', 'Initial installment']);
+        $ins->execute([$tx['id'], $tx['user_id'], 1500.50, 'Cash', null, 'Final balance']);
+
+        $sum = (float) self::$testDb->query("SELECT SUM(amount) FROM customer_transaction_payments WHERE transaction_id = " . (int) $tx['id'])->fetchColumn();
+        $this->assertSame(2500.50, round($sum, 2), "Payment ledger sum must preserve decimal precision");
+
+        // Deleting parent transaction must cascade delete payment ledger rows
+        self::$testDb->exec("DELETE FROM customer_transactions WHERE id = " . (int) $tx['id']);
+        $remaining = (int) self::$testDb->query("SELECT COUNT(*) FROM customer_transaction_payments WHERE transaction_id = " . (int) $tx['id'])->fetchColumn();
+        $this->assertSame(0, $remaining, "Deleting parent transaction must cascade delete payment ledger entries");
+    }
 }

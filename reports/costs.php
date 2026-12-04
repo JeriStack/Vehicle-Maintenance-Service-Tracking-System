@@ -102,7 +102,7 @@ try {
         <div class="card shadow-sm border-0 h-100 bg-primary text-white">
             <div class="card-body text-center d-flex flex-column justify-content-center p-5">
                 <h5 class="opacity-75 mb-3 text-uppercase tracking-wider">Total Spent in <?php echo $yearFilter; ?></h5>
-                <h1 class="display-3 fw-bold mb-0">$<?php echo number_format($totalYearCost, 2); ?></h1>
+                <h1 class="display-3 fw-bold mb-0">₱<?php echo number_format($totalYearCost, 2); ?></h1>
             </div>
         </div>
     </div>
@@ -127,13 +127,13 @@ try {
                             <tr>
                                 <td class="ps-4 fw-medium"><?php echo $row['month']; ?></td>
                                 <td class="text-end pe-4 <?php echo $row['cost'] > 0 ? 'text-danger fw-bold' : 'text-muted'; ?>">
-                                    $<?php echo number_format($row['cost'], 2); ?>
+                                    ₱<?php echo number_format($row['cost'], 2); ?>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
                         <tr class="table-light fw-bold">
                             <td class="ps-4">TOTAL</td>
-                            <td class="text-end pe-4">$<?php echo number_format($totalYearCost, 2); ?></td>
+                            <td class="text-end pe-4">₱<?php echo number_format($totalYearCost, 2); ?></td>
                         </tr>
                     </tbody>
                 </table>
@@ -165,7 +165,7 @@ try {
                                         <div class="small text-muted"><?php echo htmlspecialchars($vc['plate_number']); ?></div>
                                     </td>
                                     <td class="text-end pe-4 text-danger fw-bold align-middle">
-                                        $<?php echo number_format($vc['total'], 2); ?>
+                                        ₱<?php echo number_format($vc['total'], 2); ?>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
@@ -186,7 +186,7 @@ document.addEventListener('DOMContentLoaded', function() {
             data: {
                 labels: <?php echo json_encode($chartLabels); ?>,
                 datasets: [{
-                    label: 'Maintenance Cost ($)',
+                    label: 'Maintenance Cost (₱)',
                     data: <?php echo json_encode($chartData); ?>,
                     backgroundColor: 'rgba(14, 165, 233, 0.7)',
                     borderColor: 'rgb(14, 165, 233)',
@@ -200,7 +200,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     y: {
                         beginAtZero: true,
                         ticks: {
-                            callback: function(value) { return '$' + value; }
+                            callback: function(value) { return '₱' + value; }
                         }
                     }
                 }

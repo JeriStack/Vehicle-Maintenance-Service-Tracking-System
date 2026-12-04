@@ -99,9 +99,9 @@ try {
             <div class="card-body d-flex align-items-center justify-content-between">
                 <div>
                     <h6 class="text-uppercase fw-semibold mb-1 opacity-75">Total Cost</h6>
-                    <h2 class="mb-0 fw-bold">$<?php echo number_format($totalCost, 2); ?></h2>
+                    <h2 class="mb-0 fw-bold">₱<?php echo number_format($totalCost, 2); ?></h2>
                 </div>
-                <div class="fs-1 opacity-50"><i class="bi bi-currency-dollar"></i></div>
+                <div class="fs-1 opacity-50 fw-bold lh-1" aria-hidden="true">₱</div>
             </div>
         </div>
     </div>
@@ -141,7 +141,7 @@ try {
                                         </td>
                                         <td><?php echo htmlspecialchars($service['service_type']); ?></td>
                                         <td><?php echo date('M d, Y', strtotime($service['service_date'])); ?></td>
-                                        <td>$<?php echo number_format($service['cost'], 2); ?></td>
+                                        <td>₱<?php echo number_format($service['cost'], 2); ?></td>
                                         <td class="pe-4">
                                             <?php if ($service['status'] === 'Completed'): ?>
                                                 <span class="badge bg-success rounded-pill px-3">Completed</span>

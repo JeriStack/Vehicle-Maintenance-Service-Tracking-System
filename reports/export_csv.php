@@ -97,6 +97,83 @@ try {
         }
         fclose($output);
         exit;
+
+    } elseif ($type === 'customer_transactions') {
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename=customer_transactions_' . date('Y-m-d') . '.csv');
+
+        $output = fopen('php://output', 'w');
+        fputcsv($output, ['Reference No', 'Date', 'Customer', 'Contact', 'Type', 'Vehicle', 'Amount (PHP)', 'Amount Paid (PHP)', 'Balance (PHP)', 'Payment Method', 'Status', 'Description', 'Notes']);
+
+        $search = trim((string) ($_GET['q'] ?? ''));
+        $statusFilter = trim((string) ($_GET['status'] ?? ''));
+        $typeFilter = trim((string) ($_GET['tx_type'] ?? ''));
+        $dateFrom = trim((string) ($_GET['date_from'] ?? ''));
+        $dateTo = trim((string) ($_GET['date_to'] ?? ''));
+
+        $query = "
+            SELECT ct.*, v.make, v.model, v.plate_number
+            FROM customer_transactions ct
+            LEFT JOIN vehicles v ON ct.vehicle_id = v.id
+            WHERE ct.user_id = ?
+        ";
+        $params = [$userId];
+
+        if ($search !== '') {
+            $query .= " AND (ct.reference_no LIKE ? OR ct.customer_name LIKE ? OR ct.customer_contact LIKE ?)";
+            $like = '%' . $search . '%';
+            $params[] = $like;
+            $params[] = $like;
+            $params[] = $like;
+        }
+        if ($statusFilter !== '') {
+            $query .= " AND ct.payment_status = ?";
+            $params[] = $statusFilter;
+        }
+        if ($typeFilter !== '') {
+            $query .= " AND ct.transaction_type = ?";
+            $params[] = $typeFilter;
+        }
+        if ($dateFrom !== '') {
+            $query .= " AND ct.transaction_date >= ?";
+            $params[] = $dateFrom;
+        }
+        if ($dateTo !== '') {
+            $query .= " AND ct.transaction_date <= ?";
+            $params[] = $dateTo;
+        }
+
+        $query .= " ORDER BY ct.transaction_date DESC, ct.id DESC";
+
+        $stmt = $pdo->prepare($query);
+        $stmt->execute($params);
+
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $balance = ($row['payment_status'] === 'Cancelled')
+                ? 0.0
+                : max(0.0, (float) $row['amount'] - (float) $row['amount_paid']);
+            $vehLabel = !empty($row['plate_number'])
+                ? trim($row['make'] . ' ' . $row['model'] . ' (' . $row['plate_number'] . ')')
+                : 'General';
+
+            fputcsv($output, [
+                sanitizeCsvCell($row['reference_no']),
+                sanitizeCsvCell($row['transaction_date']),
+                sanitizeCsvCell($row['customer_name']),
+                sanitizeCsvCell($row['customer_contact'] ?? ''),
+                sanitizeCsvCell($row['transaction_type']),
+                sanitizeCsvCell($vehLabel),
+                number_format((float) $row['amount'], 2, '.', ''),
+                number_format((float) $row['amount_paid'], 2, '.', ''),
+                number_format($balance, 2, '.', ''),
+                sanitizeCsvCell($row['payment_method']),
+                sanitizeCsvCell($row['payment_status']),
+                sanitizeCsvCell($row['description'] ?? ''),
+                sanitizeCsvCell($row['notes'] ?? ''),
+            ]);
+        }
+        fclose($output);
+        exit;
     }
     
 } catch (PDOException $e) {
