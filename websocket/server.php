@@ -22,6 +22,7 @@ class WebSocketServer {
     private $host;
     private $port;
     private $masterSocket;
+    private $masterSockets = [];  // Supports dual-stack IPv4 + IPv6 listeners
     private $clients = [];        // Socket ID => resource
     private $clientInfo = [];     // Socket ID => array metadata (handshake, channels, user_id, last_ping)
     private $channelSubscribers = []; // Channel name => array of Socket IDs
@@ -60,10 +61,24 @@ class WebSocketServer {
         }
 
         stream_set_blocking($this->masterSocket, false);
+        $this->masterSockets[] = $this->masterSocket;
+
+        // Also bind IPv6 loopback/wildcard when host is 0.0.0.0 so Windows browsers resolving localhost -> ::1 connect immediately
+        $ipv6Bound = false;
+        if ($this->host === '0.0.0.0' || $this->host === '127.0.0.1') {
+            $v6Addr = ($this->host === '0.0.0.0') ? "tcp://[::]:{$this->port}" : "tcp://[::1]:{$this->port}";
+            $v6Context = stream_context_create(['socket' => ['backlog' => 128, 'ipv6_v6only' => true]]);
+            $v6Socket = @stream_socket_server($v6Addr, $v6Err, $v6Str, STREAM_SERVER_BIND | STREAM_SERVER_LISTEN, $v6Context);
+            if ($v6Socket) {
+                stream_set_blocking($v6Socket, false);
+                $this->masterSockets[] = $v6Socket;
+                $ipv6Bound = true;
+            }
+        }
 
         $this->log("====================================================================");
         $this->log(" Vehicle Maintenance Service Tracking System - WebSocket Server");
-        $this->log(" Listening on: {$bindAddress}");
+        $this->log(" Listening on: {$bindAddress}" . ($ipv6Bound ? " + IPv6 [::]:{$this->port}" : ""));
         $this->log(" Process ID:   " . getmypid());
         $this->log(" Timezone:     " . date_default_timezone_get());
         $this->log(" Status:       Ready for incoming connections and realtime events");
@@ -72,7 +87,7 @@ class WebSocketServer {
         $this->initDatabase();
 
         while (true) {
-            $read = array_merge([$this->masterSocket], array_values($this->clients));
+            $read = array_merge($this->masterSockets, array_values($this->clients));
             $write = null;
             $except = null;
 
@@ -84,14 +99,18 @@ class WebSocketServer {
                 continue;
             }
 
-            // Check for new incoming connection
-            if (in_array($this->masterSocket, $read)) {
-                $newSocket = @stream_socket_accept($this->masterSocket, 0);
-                if ($newSocket) {
-                    $this->handleNewConnection($newSocket);
+            // Check for new incoming connections on any listener (IPv4 or IPv6)
+            foreach ($this->masterSockets as $listener) {
+                if (in_array($listener, $read, true)) {
+                    $newSocket = @stream_socket_accept($listener, 0);
+                    if ($newSocket) {
+                        $this->handleNewConnection($newSocket);
+                    }
+                    $masterKey = array_search($listener, $read, true);
+                    if ($masterKey !== false) {
+                        unset($read[$masterKey]);
+                    }
                 }
-                $masterKey = array_search($this->masterSocket, $read);
-                unset($read[$masterKey]);
             }
 
             // Read data from active clients
@@ -139,14 +158,15 @@ class WebSocketServer {
 
         $this->clients[$socketId] = $socket;
         $this->clientInfo[$socketId] = [
-            'peer'      => $peerName,
-            'handshake' => false,
-            'channels'  => ['all'],
-            'user_id'   => null,
-            'role'      => 'guest',
-            'connected' => time(),
-            'last_ping' => time(),
-            'buffer'    => '',
+            'peer'             => $peerName,
+            'handshake'        => false,
+            'handshake_buffer' => '',
+            'channels'         => ['all'],
+            'user_id'          => null,
+            'role'             => 'guest',
+            'connected'        => time(),
+            'last_ping'        => time(),
+            'buffer'           => '',
         ];
 
         // Subscribe to public channel by default
@@ -155,17 +175,33 @@ class WebSocketServer {
         $this->log("Client #{$socketId} connected from {$peerName}");
     }
 
-    private function performHandshake($socketId, $socket, $buffer) {
+    private function performHandshake($socketId, $socket, $chunk) {
+        $this->clientInfo[$socketId]['handshake_buffer'] .= $chunk;
+        $buffer = $this->clientInfo[$socketId]['handshake_buffer'];
+
+        if (strlen($buffer) > 32768) {
+            $this->disconnect($socketId, "Handshake buffer too large");
+            return;
+        }
+
         // Check if this is an internal direct IPC broadcast request (plain JSON)
         $trimmed = trim($buffer);
-        if (str_starts_with($trimmed, '{') && str_ends_with($trimmed, '}')) {
+        if (str_starts_with($trimmed, '{')) {
+            if (!str_ends_with($trimmed, '}')) {
+                return; // Wait for remaining IPC JSON bytes
+            }
             $this->handleDirectIpcBroadcast($socketId, $socket, $trimmed);
             return;
         }
 
+        // Wait until full HTTP header block is received
+        if (!str_contains($buffer, "\r\n\r\n") && !str_contains($buffer, "\n\n")) {
+            return;
+        }
+
         // Standard HTTP WebSocket Handshake
-        if (preg_match("/GET (.*) HTTP\/1.1/i", $buffer, $matchPath) &&
-            preg_match("/Sec-WebSocket-Key: (.*)\r\n/i", $buffer, $matchKey)) {
+        if (preg_match("/GET\s+(\S+)\s+HTTP\/1\.[01]/i", $buffer, $matchPath) &&
+            preg_match("/Sec-WebSocket-Key:\s*([^\r\n]+)/i", $buffer, $matchKey)) {
 
             $requestUri = trim($matchPath[1]);
             $clientKey = trim($matchKey[1]);
