@@ -65,7 +65,7 @@ if (isset($_SESSION['user_id'])) {
     <!-- Custom CSS -->
     <link href="<?php echo BASE_URL; ?>assets/css/style.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/style.css'); ?>" rel="stylesheet">
     <link href="<?php echo BASE_URL; ?>assets/css/dashboard.css" rel="stylesheet">
-    <link href="<?php echo BASE_URL; ?>assets/css/responsive.css" rel="stylesheet">
+    <link href="<?php echo BASE_URL; ?>assets/css/responsive.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/responsive.css'); ?>" rel="stylesheet">
     
     <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>

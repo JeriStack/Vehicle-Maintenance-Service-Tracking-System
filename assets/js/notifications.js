@@ -23,6 +23,7 @@
     let isConnected = false;
     let reconnectAttempts = 0;
     let reconnectTimeout = null;
+    let keepaliveInterval = null;
     let fallbackPollInterval = null;
     let softRefreshTimer = null;
     let isRefreshing = false;
@@ -30,7 +31,13 @@
     let lastKnownBookingVersion = null;
     const knownNotificationIds = new Set();
 
-    const WS_HOST = config.wsHost || window.location.hostname || 'localhost';
+    // Resolve WebSocket host cleanly for localhost (IPv4 127.0.0.1) and LAN IPs
+    const pageHost = window.location.hostname || '127.0.0.1';
+    const isLocalPage = (pageHost === 'localhost' || pageHost === '127.0.0.1' || pageHost === '::1');
+    const configuredHost = (config.wsHost || '').trim();
+    const WS_HOST = isLocalPage
+        ? ((configuredHost === '' || configuredHost === 'localhost') ? '127.0.0.1' : configuredHost)
+        : pageHost;
     const WS_PORT = config.wsPort || 8080;
     const WS_TOKEN = config.wsToken || '';
     const PROTOCOL = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -701,6 +708,17 @@
                     fallbackPollInterval = null;
                 }
 
+                if (keepaliveInterval) {
+                    clearInterval(keepaliveInterval);
+                }
+                keepaliveInterval = setInterval(function () {
+                    if (socket && socket.readyState === WebSocket.OPEN) {
+                        try {
+                            socket.send(JSON.stringify({ action: 'ping' }));
+                        } catch (e) {}
+                    }
+                }, 25000);
+
                 socket.send(JSON.stringify({
                     action: 'auth',
                     token: WS_TOKEN
@@ -713,7 +731,12 @@
                     const eventName = packet.event || packet.type || '';
                     const data = packet.data || packet.payload || {};
 
-                    if (eventName === 'connected' || eventName === 'authenticated' || eventName === 'pong') {
+                    if (eventName === 'connected' || eventName === 'pong') {
+                        return;
+                    }
+                    if (eventName === 'authenticated') {
+                        isConnected = true;
+                        updateConnectionIndicator('live');
                         return;
                     }
                     if (eventName === 'auth_error') {
@@ -728,6 +751,10 @@
 
             socket.onclose = function () {
                 isConnected = false;
+                if (keepaliveInterval) {
+                    clearInterval(keepaliveInterval);
+                    keepaliveInterval = null;
+                }
                 updateConnectionIndicator('fallback');
                 scheduleReconnect();
             };
@@ -836,6 +863,18 @@
         }
 
         connectWebSocket();
+
+        // Allow clicking the Sync pill to retry WebSocket immediately
+        const indicator = document.getElementById('wsStatusIndicator');
+        if (indicator) {
+            indicator.style.cursor = 'pointer';
+            indicator.addEventListener('click', function () {
+                if (!isConnected) {
+                    reconnectAttempts = 0;
+                    connectWebSocket();
+                }
+            });
+        }
 
         // Reconnect immediately if user returns to tab while disconnected
         document.addEventListener('visibilitychange', function () {

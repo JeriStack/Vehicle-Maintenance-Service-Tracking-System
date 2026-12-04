@@ -4,7 +4,7 @@
 <!-- Top navigation-->
 <nav class="navbar navbar-expand-lg bg-white border-bottom px-4 py-3 shadow-sm">
     <div class="container-fluid">
-        <button class="btn btn-outline-secondary d-md-none" id="sidebarToggle"><i class="bi bi-list"></i></button>
+        <button type="button" class="btn btn-outline-secondary d-md-none" id="sidebarToggle" aria-label="Open navigation menu" aria-controls="sidebar-wrapper" aria-expanded="false"><i class="bi bi-list"></i></button>
         
         <div class="d-none d-md-block ms-3">
             <h5 class="mb-0 text-dark fw-bold"><?php echo isset($pageTitle) ? $pageTitle : 'Dashboard'; ?></h5>
