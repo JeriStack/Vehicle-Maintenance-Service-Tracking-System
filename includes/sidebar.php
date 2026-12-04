@@ -27,7 +27,6 @@ if (isset($_SESSION['user_id'])) {
 $reqUri = (string) ($_SERVER['REQUEST_URI'] ?? '');
 $homeUrl = dashboardUrlForRole($sidebarRole);
 $roleLabel = $sidebarRole === 'admin' ? 'Administrator' : ($sidebarRole === 'customer' ? 'Customer Portal' : 'Shop / Owner');
-$roleIcon  = $sidebarRole === 'admin' ? 'bi-shield-check' : ($sidebarRole === 'customer' ? 'bi-person-badge' : 'bi-shop');
 
 $isSettingsActive = (str_contains($reqUri, 'settings/index') || str_contains($reqUri, 'auth/change_password'));
 ?>
@@ -48,7 +47,7 @@ $isSettingsActive = (str_contains($reqUri, 'settings/index') || str_contains($re
                     aria-controls="sidebar-wrapper"
                     aria-expanded="true"
                     title="Collapse Sidebar (Ctrl+B)">
-                <i class="bi bi-chevron-left toggle-icon" aria-hidden="true"></i>
+                <i class="bi bi-chevron-left toggle-icon fs-5" aria-hidden="true"></i>
             </button>
             <button type="button"
                     class="btn btn-sm text-white sidebar-mobile-close d-md-none d-inline-flex align-items-center justify-content-center"
@@ -57,10 +56,6 @@ $isSettingsActive = (str_contains($reqUri, 'settings/index') || str_contains($re
                     title="Close Menu">
                 <i class="bi bi-x-lg" aria-hidden="true"></i>
             </button>
-        </div>
-        <div class="sidebar-role-badge nav-text">
-            <i class="bi <?php echo $roleIcon; ?> me-1" aria-hidden="true"></i>
-            <span><?php echo htmlspecialchars($roleLabel); ?></span>
         </div>
     </div>
 
