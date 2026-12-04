@@ -9,6 +9,7 @@ use VMS\Security\RememberMeService;
 // Redirect to dashboard if already logged in
 requireGuest();
 
+$csrfField = Csrf::field();
 $prefillEmail = RememberMeService::getRememberedEmail();
 ?>
 <!DOCTYPE html>
@@ -34,7 +35,7 @@ $prefillEmail = RememberMeService::getRememberedEmail();
         <?php require_once __DIR__ . '/../includes/flash.php'; displayFlashMessages(); ?>
         
         <form action="<?php echo BASE_URL; ?>actions/forgot_password_action.php" method="POST" class="auth-form">
-            <?php echo Csrf::field(); ?>
+            <?php echo $csrfField; ?>
             
             <p class="small text-white-50 mb-3">
                 Enter your registered email address below. We'll send you a secure link to reset your password.

@@ -15,7 +15,7 @@ function isLoggedIn() {
 
         // 1. Check Idle Timeout (30 minutes default)
         if (!Session::checkIdleTimeout(1800)) {
-            Session::destroy();
+            Session::resetForGuest();
             return false;
         }
 
@@ -29,7 +29,7 @@ function isLoggedIn() {
                     $user = $stmt->fetch();
 
                     if (!$user || ($user['status'] ?? '') !== 'active') {
-                        Session::destroy();
+                        Session::resetForGuest();
                         return false;
                     }
 
@@ -37,7 +37,7 @@ function isLoggedIn() {
                     $dbAuthVersion = (int) ($user['auth_version'] ?? 1);
 
                     if ($sessionAuthVersion !== $dbAuthVersion) {
-                        Session::destroy();
+                        Session::resetForGuest();
                         return false;
                     }
 
@@ -138,6 +138,14 @@ function requireGuest() {
     if (isLoggedIn()) {
         header("Location: " . dashboardUrlForRole(currentUserRole()));
         exit;
+    }
+
+    // Ensure guest auth forms always have an active session and are never served stale from browser bfcache
+    Session::start();
+    if (!headers_sent()) {
+        header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
+        header("Pragma: no-cache");
+        header("Expires: 0");
     }
 }
 

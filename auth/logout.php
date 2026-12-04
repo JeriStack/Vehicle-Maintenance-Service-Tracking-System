@@ -35,11 +35,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } catch (\Throwable) {}
     }
 
-    // Invalidate and destroy session
-    Session::destroy();
-
-    // Start clean transient session for flash message
-    Session::start();
+    // Rotate cleanly into a fresh unauthenticated session (deletes old session file without cookie collision)
+    Session::resetForGuest();
     $_SESSION['flash_success'] = "You have been logged out successfully.";
 
     header("Location: " . BASE_URL . "auth/login.php");

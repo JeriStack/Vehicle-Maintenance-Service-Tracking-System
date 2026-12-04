@@ -36,6 +36,7 @@ try {
     exit;
 }
 
+$csrfField = Csrf::field();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -60,7 +61,7 @@ try {
         <?php require_once __DIR__ . '/../includes/flash.php'; displayFlashMessages(); ?>
         
         <form action="<?php echo BASE_URL; ?>actions/reset_password_action.php" method="POST" class="auth-form">
-            <?php echo Csrf::field(); ?>
+            <?php echo $csrfField; ?>
             <input type="hidden" name="token" value="<?php echo htmlspecialchars($token, ENT_QUOTES, 'UTF-8'); ?>">
             <input type="hidden" name="email" value="<?php echo htmlspecialchars($email, ENT_QUOTES, 'UTF-8'); ?>">
             

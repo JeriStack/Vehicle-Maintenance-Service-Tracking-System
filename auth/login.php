@@ -9,6 +9,7 @@ use VMS\Security\RememberMeService;
 // Redirect to dashboard if already logged in (including via valid Remember Me token)
 requireGuest();
 
+$csrfField = Csrf::field();
 $rememberedEmail = RememberMeService::getRememberedEmail();
 $rememberChecked = $rememberedEmail !== '';
 ?>
@@ -35,7 +36,7 @@ $rememberChecked = $rememberedEmail !== '';
         <?php require_once __DIR__ . '/../includes/flash.php'; displayFlashMessages(); ?>
         
         <form action="<?php echo BASE_URL; ?>actions/login_action.php" method="POST" class="auth-form">
-            <?php echo Csrf::field(); ?>
+            <?php echo $csrfField; ?>
             
             <div class="mb-3">
                 <label for="email" class="form-label">Email address</label>

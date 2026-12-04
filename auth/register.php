@@ -3,13 +3,12 @@
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../includes/auth.php';
 
+use VMS\Core\Csrf;
+
 // Redirect to dashboard if already logged in
 requireGuest();
 
-// Generate CSRF token
-if (empty($_SESSION['csrf_token'])) {
-    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-}
+$csrfField = Csrf::field();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -34,7 +33,7 @@ if (empty($_SESSION['csrf_token'])) {
         <?php require_once __DIR__ . '/../includes/flash.php'; displayFlashMessages(); ?>
         
         <form action="<?php echo BASE_URL; ?>actions/register_action.php" method="POST" class="auth-form">
-            <input type="hidden" name="csrf_token" value="<?php echo $_SESSION['csrf_token']; ?>">
+            <?php echo $csrfField; ?>
 
             <div class="mb-3">
                 <label class="form-label">Account Type</label>
