@@ -1,4 +1,5 @@
 <?php
 // settings/password.php
-header("Location: " . dirname(dirname($_SERVER['PHP_SELF'])) . "/auth/change_password.php");
+require_once __DIR__ . '/../config/app.php';
+header("Location: " . BASE_URL . "auth/change_password.php");
 exit;
