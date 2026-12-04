@@ -5,6 +5,7 @@ require_once __DIR__ . '/../config/app.php';
 use VMS\Security\EmailNormalizer;
 use VMS\Security\PasswordHasher;
 use VMS\Security\RateLimiter;
+use VMS\Security\RememberMeService;
 use VMS\Core\Csrf;
 use VMS\Core\Session;
 
@@ -90,7 +91,7 @@ try {
 
     // 6. Role Recognition Validation
     $role = (string) ($user['role'] ?? '');
-    if (!in_array($role, ['user', 'admin'], true)) {
+    if (!in_array($role, ['user', 'admin', 'customer'], true)) {
         $_SESSION['flash_error'] = $genericError;
         header("Location: " . BASE_URL . "auth/login.php");
         exit;
@@ -120,33 +121,31 @@ try {
     // 10. Rotate CSRF Token at Authentication Boundary
     Csrf::rotate();
 
-    // 11. Remember Me Persistent Token
+    // 11. Remember Me Persistent Token & Email Convenience Cookie
     if (!empty($_POST['remember_me'])) {
         try {
-            $selector = bin2hex(random_bytes(16));
-            $validator = bin2hex(random_bytes(32));
-            $hashedValidator = hash('sha256', $validator);
-            $expiresAt = date('Y-m-d H:i:s', time() + (86400 * 30));
-
-            $cleanupStmt = $pdo->prepare("DELETE FROM remember_tokens WHERE user_id = ? AND expires_at < NOW()");
-            $cleanupStmt->execute([(int) $user['id']]);
-
-            $remStmt = $pdo->prepare("INSERT INTO remember_tokens (user_id, selector, hashed_validator, expires_at) VALUES (?, ?, ?, ?)");
-            $remStmt->execute([(int) $user['id'], $selector, $hashedValidator, $expiresAt]);
-
-            $cookieParams = [
-                'expires'  => time() + (86400 * 30),
-                'path'     => '/',
-                'httponly' => true,
-                'samesite' => 'Lax'
-            ];
-            if (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') {
-                $cookieParams['secure'] = true;
+            // Revoke any previous remember-me cookie held by this browser before issuing a new one
+            if (!empty($_COOKIE[RememberMeService::COOKIE_NAME])) {
+                RememberMeService::revokeByCookie($pdo, (string) $_COOKIE[RememberMeService::COOKIE_NAME]);
             }
-            setcookie('vms_remember', $selector . ':' . $validator, $cookieParams);
+
+            $issued = RememberMeService::issueToken($pdo, (int) $user['id']);
+            RememberMeService::setAuthCookie($issued['cookie_value'], $issued['expires_ts']);
+            RememberMeService::rememberLoginEmail((string) $user['email'], $issued['expires_ts']);
         } catch (\Throwable $e) {
             error_log("Failed setting remember token: " . $e->getMessage(), 3, __DIR__ . '/../logs/app.log');
         }
+    } else {
+        // User unchecked "Remember me": revoke any existing remember-me token on this browser and clear remembered email
+        try {
+            if (!empty($_COOKIE[RememberMeService::COOKIE_NAME])) {
+                RememberMeService::revokeByCookie($pdo, (string) $_COOKIE[RememberMeService::COOKIE_NAME]);
+            }
+        } catch (\Throwable $e) {
+            error_log("Failed clearing remember token: " . $e->getMessage(), 3, __DIR__ . '/../logs/app.log');
+        }
+        RememberMeService::clearAuthCookie();
+        RememberMeService::clearRememberedEmail();
     }
 
     // 12. Security Audit Log
@@ -156,6 +155,8 @@ try {
     // 13. Role-Based Dashboard Redirection
     if ($role === 'admin') {
         header("Location: " . BASE_URL . "admin/dashboard.php");
+    } elseif ($role === 'customer') {
+        header("Location: " . BASE_URL . "customer/dashboard.php");
     } else {
         header("Location: " . BASE_URL . "dashboard/index.php");
     }

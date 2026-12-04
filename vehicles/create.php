@@ -2,11 +2,9 @@
 // vehicles/create.php
 $pageTitle = 'Add Vehicle';
 require_once __DIR__ . '/../includes/header.php';
+requireUser();
 
-// CSRF token
-if (empty($_SESSION['csrf_token'])) {
-    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-}
+use VMS\Core\Csrf;
 ?>
 
 <div class="d-flex justify-content-between align-items-center mb-4">
@@ -19,7 +17,7 @@ if (empty($_SESSION['csrf_token'])) {
 <div class="card shadow-sm border-0 mb-5">
     <div class="card-body p-4">
         <form action="<?php echo BASE_URL; ?>actions/vehicle_action.php" method="POST">
-            <input type="hidden" name="csrf_token" value="<?php echo $_SESSION['csrf_token']; ?>">
+            <?php echo Csrf::field(); ?>
             <input type="hidden" name="action" value="create">
             
             <h5 class="mb-3 text-primary border-bottom pb-2">Basic Information</h5>

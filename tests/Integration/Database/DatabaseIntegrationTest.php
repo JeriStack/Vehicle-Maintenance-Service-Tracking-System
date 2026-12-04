@@ -401,4 +401,152 @@ class DatabaseIntegrationTest extends TestCase
         ")->fetchColumn();
         $this->assertSame(0, $redundantIdx, "Redundant idx_sys_key index on system_settings must be removed");
     }
+
+    /**
+     * 12. Test Customer Transactions Table, FKs, and Unique Reference Constraint (Migration 16)
+     */
+    public function testCustomerTransactionsTableAndConstraints(): void
+    {
+        $exists = self::$testDb->query("SHOW TABLES LIKE 'customer_transactions'")->fetchColumn();
+        $this->assertSame('customer_transactions', $exists, "Table 'customer_transactions' must exist");
+
+        $userId = (int) self::$testDb->query("SELECT id FROM users LIMIT 1")->fetchColumn();
+        $vehId = (int) self::$testDb->query("SELECT id FROM vehicles LIMIT 1")->fetchColumn();
+
+        $ins = self::$testDb->prepare("
+            INSERT INTO customer_transactions (
+                user_id, vehicle_id, reference_no, customer_name, transaction_type,
+                amount, amount_paid, payment_method, payment_status, transaction_date
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ");
+        $ins->execute([$userId, $vehId, 'TXN-20261202-AABBCC', 'Maria Santos', 'Service Billing', 2500.50, 1000.00, 'GCash', 'Partial', '2026-12-02']);
+        $txId = (int) self::$testDb->lastInsertId();
+        $this->assertTrue($txId > 0, "Valid customer transaction insert must succeed");
+
+        $dupRejected = false;
+        try {
+            $ins->execute([$userId, $vehId, 'TXN-20261202-AABBCC', 'Duplicate Ref', 'Parts Sale', 500.00, 500.00, 'Cash', 'Paid', '2026-12-02']);
+        } catch (PDOException $e) {
+            $dupRejected = true;
+        }
+        $this->assertTrue($dupRejected, "Duplicate reference_no must be rejected by unique constraint");
+    }
+
+    /**
+     * 13. Test Customer Transaction Payments Ledger and Cascade Integrity (Migration 17)
+     */
+    public function testCustomerTransactionPaymentsLedger(): void
+    {
+        $exists = self::$testDb->query("SHOW TABLES LIKE 'customer_transaction_payments'")->fetchColumn();
+        $this->assertSame('customer_transaction_payments', $exists, "Table 'customer_transaction_payments' must exist");
+
+        $tx = self::$testDb->query("SELECT id, user_id FROM customer_transactions LIMIT 1")->fetch();
+        $this->assertNotNull($tx, "Parent customer_transactions row should exist");
+
+        $ins = self::$testDb->prepare("
+            INSERT INTO customer_transaction_payments (transaction_id, user_id, amount, payment_method, payment_reference, notes)
+            VALUES (?, ?, ?, ?, ?, ?)
+        ");
+        $ins->execute([$tx['id'], $tx['user_id'], 1000.00, 'GCash', 'GCASH-998877', 'Initial installment']);
+        $ins->execute([$tx['id'], $tx['user_id'], 1500.50, 'Cash', null, 'Final balance']);
+
+        $sum = (float) self::$testDb->query("SELECT SUM(amount) FROM customer_transaction_payments WHERE transaction_id = " . (int) $tx['id'])->fetchColumn();
+        $this->assertSame(2500.50, round($sum, 2), "Payment ledger sum must preserve decimal precision");
+
+        // Deleting parent transaction must cascade delete payment ledger rows
+        self::$testDb->exec("DELETE FROM customer_transactions WHERE id = " . (int) $tx['id']);
+        $remaining = (int) self::$testDb->query("SELECT COUNT(*) FROM customer_transaction_payments WHERE transaction_id = " . (int) $tx['id'])->fetchColumn();
+        $this->assertSame(0, $remaining, "Deleting parent transaction must cascade delete payment ledger entries");
+    }
+
+    /**
+     * 14. Test Customer Role, Service Bookings, and Progress Timeline Cascade (Migration 18)
+     */
+    public function testServiceBookingsAndProgressTimeline(): void
+    {
+        foreach (['service_bookings', 'service_booking_updates'] as $table) {
+            $exists = self::$testDb->query("SHOW TABLES LIKE '{$table}'")->fetchColumn();
+            $this->assertSame($table, $exists, "Table '{$table}' must exist");
+        }
+
+        // Insert a customer user
+        $uIns = self::$testDb->prepare("
+            INSERT INTO users (full_name, email, email_normalized, password, role, status)
+            VALUES (?, ?, ?, ?, 'customer', 'active')
+        ");
+        $uIns->execute(['Test Customer', 'cust@example.com', 'cust@example.com', 'hashed_pw']);
+        $customerId = (int) self::$testDb->lastInsertId();
+        $this->assertTrue($customerId > 0, "Customer role user must be accepted by users.role ENUM");
+
+        $ownerId = (int) self::$testDb->query("SELECT id FROM users WHERE role = 'user' LIMIT 1")->fetchColumn();
+        $this->assertTrue($ownerId > 0, "Shop owner user should exist");
+
+        $bIns = self::$testDb->prepare("
+            INSERT INTO service_bookings (
+                booking_code, customer_id, shop_owner_id, service_type,
+                vehicle_make, vehicle_model, vehicle_year, plate_number,
+                preferred_date, preferred_time, status, progress_percent, estimated_cost
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ");
+        $bIns->execute([
+            'BK-20261204-TEST01', $customerId, $ownerId, 'Oil & Filter Change',
+            'Toyota', 'Vios', 2023, 'ABC-9999',
+            '2026-12-10', '10:00', 'Pending', 10, 2500.00
+        ]);
+        $bookingId = (int) self::$testDb->lastInsertId();
+        $this->assertTrue($bookingId > 0, "Service booking must insert successfully");
+
+        // Duplicate booking_code must fail
+        $dupRejected = false;
+        try {
+            $bIns->execute([
+                'BK-20261204-TEST01', $customerId, $ownerId, 'Brake Check',
+                'Honda', 'City', 2022, 'XYZ-1111',
+                '2026-12-11', '14:00', 'Pending', 10, 1800.00
+            ]);
+        } catch (PDOException $e) {
+            $dupRejected = true;
+        }
+        $this->assertTrue($dupRejected, "Duplicate booking_code must be rejected by unique constraint");
+
+        // Add timeline updates
+        $updIns = self::$testDb->prepare("
+            INSERT INTO service_booking_updates (booking_id, updated_by_user_id, status, progress_percent, note)
+            VALUES (?, ?, ?, ?, ?)
+        ");
+        $updIns->execute([$bookingId, $customerId, 'Pending', 10, 'Booking submitted']);
+        $updIns->execute([$bookingId, $ownerId, 'In Progress', 65, 'Oil change started']);
+
+        $updCount = (int) self::$testDb->query("SELECT COUNT(*) FROM service_booking_updates WHERE booking_id = {$bookingId}")->fetchColumn();
+        $this->assertSame(2, $updCount, "Both timeline entries must be persisted");
+
+        // Deleting parent booking must cascade delete timeline updates
+        self::$testDb->exec("DELETE FROM service_bookings WHERE id = {$bookingId}");
+        $remainingUpdates = (int) self::$testDb->query("SELECT COUNT(*) FROM service_booking_updates WHERE booking_id = {$bookingId}")->fetchColumn();
+        $this->assertSame(0, $remainingUpdates, "Deleting booking must cascade delete progress updates");
+    }
+
+    /**
+     * 15. Test Remember Me Token Issue, Rolling Rotation, and Replay/Theft Revocation
+     */
+    public function testRememberMeIssueVerifyRotateAndTheftRevocation(): void
+    {
+        $userId = (int) self::$testDb->query("SELECT id FROM users WHERE status = 'active' LIMIT 1")->fetchColumn();
+        $this->assertTrue($userId > 0, "An active user should exist");
+
+        // 1. Issue token
+        $issued = \VMS\Security\RememberMeService::issueToken(self::$testDb, $userId, 3600);
+        $this->assertSame(1, \VMS\Security\RememberMeService::countActiveTokensForUser(self::$testDb, $userId));
+
+        // 2. Verify and rotate token
+        $restored = \VMS\Security\RememberMeService::verifyAndRotate(self::$testDb, $issued['cookie_value'], 3600);
+        $this->assertNotNull($restored, "Valid Remember Me cookie must restore user");
+        $this->assertSame($userId, $restored['user']['id']);
+        $this->assertTrue($restored['new_cookie_value'] !== $issued['cookie_value'], "Validator must rotate on verification");
+
+        // 3. Replaying the old (rotated-out) cookie must fail AND revoke all tokens for this user (theft protection)
+        $replayed = \VMS\Security\RememberMeService::verifyAndRotate(self::$testDb, $issued['cookie_value'], 3600);
+        $this->assertNull($replayed, "Replayed old validator must be rejected");
+        $this->assertSame(0, \VMS\Security\RememberMeService::countActiveTokensForUser(self::$testDb, $userId), "Replay attempt must revoke all active remember tokens for user");
+    }
 }

@@ -2,6 +2,7 @@
 // reports/monthly.php
 $pageTitle = 'Monthly Summary Report';
 require_once __DIR__ . '/../includes/header.php';
+requireUser();
 
 $userId = $_SESSION['user_id'];
 $yearFilter = isset($_GET['year']) ? (int)$_GET['year'] : date('Y');
@@ -101,14 +102,14 @@ try {
                                 <?php endif; ?>
                             </td>
                             <td class="text-end pe-4 <?php echo $row['cost'] > 0 ? 'text-danger fw-bold' : 'text-muted'; ?>">
-                                $<?php echo number_format($row['cost'], 2); ?>
+                                ₱<?php echo number_format($row['cost'], 2); ?>
                             </td>
                         </tr>
                     <?php endforeach; ?>
                     <tr class="table-dark text-white fw-bold">
                         <td class="ps-4">TOTAL FOR YEAR</td>
                         <td class="text-center"><?php echo number_format($totalCount); ?></td>
-                        <td class="text-end pe-4">$<?php echo number_format($totalCost, 2); ?></td>
+                        <td class="text-end pe-4">₱<?php echo number_format($totalCost, 2); ?></td>
                     </tr>
                 </tbody>
             </table>

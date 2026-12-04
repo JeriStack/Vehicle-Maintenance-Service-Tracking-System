@@ -2,6 +2,7 @@
 // vehicles/view.php
 $pageTitle = 'View Vehicle';
 require_once __DIR__ . '/../includes/header.php';
+requireUser();
 
 if (!isset($_GET['id']) || !is_numeric($_GET['id'])) {
     $_SESSION['flash_error'] = "Invalid vehicle ID.";
@@ -40,6 +41,9 @@ try {
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h1 class="h3 mb-0 text-gray-800">Vehicle Details</h1>
     <div>
+        <a href="<?php echo BASE_URL; ?>transactions/create.php?vehicle_id=<?php echo $vehicleId; ?>" class="btn btn-success shadow-sm me-2">
+            <i class="bi bi-receipt-cutoff me-1"></i> New Transaction
+        </a>
         <a href="<?php echo BASE_URL; ?>vehicles/edit.php?id=<?php echo $vehicleId; ?>" class="btn btn-outline-primary shadow-sm me-2">
             <i class="bi bi-pencil me-1"></i> Edit
         </a>
@@ -159,7 +163,7 @@ try {
                                 <td class="ps-4"><?php echo date('M d, Y', strtotime($srv['service_date'])); ?></td>
                                 <td><a href="<?php echo BASE_URL; ?>services/view.php?id=<?php echo $srv['id']; ?>" class="text-decoration-none"><?php echo htmlspecialchars($srv['service_type']); ?></a></td>
                                 <td><?php echo number_format($srv['mileage']); ?></td>
-                                <td>$<?php echo number_format($srv['cost'], 2); ?></td>
+                                <td>₱<?php echo number_format($srv['cost'], 2); ?></td>
                                 <td class="pe-4">
                                     <?php if ($srv['status'] === 'Completed'): ?>
                                         <span class="badge bg-success rounded-pill">Completed</span>

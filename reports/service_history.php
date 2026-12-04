@@ -2,6 +2,7 @@
 // reports/service_history.php
 $pageTitle = 'Service History Report';
 require_once __DIR__ . '/../includes/header.php';
+requireUser();
 
 $userId = $_SESSION['user_id'];
 
@@ -170,7 +171,7 @@ if ($dateTo) $csvUrl .= "&date_to=$dateTo";
                                     </div>
                                 </td>
                                 <td><?php echo number_format($r['mileage']); ?></td>
-                                <td class="fw-bold">$<?php echo number_format($r['cost'], 2); ?></td>
+                                <td class="fw-bold">₱<?php echo number_format($r['cost'], 2); ?></td>
                                 <td class="pe-4">
                                     <?php if ($r['status'] === 'Completed'): ?>
                                         <span class="text-success fw-bold">Completed</span>

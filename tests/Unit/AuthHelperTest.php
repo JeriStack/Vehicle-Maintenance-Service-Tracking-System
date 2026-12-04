@@ -53,8 +53,24 @@ class AuthHelperTest extends TestCase {
         $this->assertTrue(isLoggedIn());
         $this->assertTrue(isAdmin());
         $this->assertFalse(isUser());
+        $this->assertFalse(isCustomer());
         $this->assertEquals(1, currentUserId());
         $this->assertEquals('admin', currentUserRole());
+        $this->assertEquals(BASE_URL . 'admin/dashboard.php', dashboardUrlForRole('admin'));
+    }
+
+    public function testCustomerUserState() {
+        $_SESSION['user_id'] = 99;
+        $_SESSION['role'] = 'customer';
+        $_SESSION['user_name'] = 'Demo Customer';
+
+        $this->assertTrue(isLoggedIn());
+        $this->assertTrue(isCustomer());
+        $this->assertFalse(isUser());
+        $this->assertFalse(isAdmin());
+        $this->assertEquals(99, currentUserId());
+        $this->assertEquals('customer', currentUserRole());
+        $this->assertEquals(BASE_URL . 'customer/dashboard.php', dashboardUrlForRole('customer'));
     }
 }
 

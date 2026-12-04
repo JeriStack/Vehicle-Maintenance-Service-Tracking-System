@@ -3,8 +3,9 @@
 -- Demo Dataset Seeder (Phase 5/6 Schema Compatible)
 --
 -- Pre-seeded Demo Accounts:
---   Demo Vehicle Owner:   demo@example.com  / password123
---   System Administrator: admin@example.com / password123
+--   Demo Shop / Vehicle Owner: demo@example.com     / password123
+--   System Administrator:      admin@example.com    / password123
+--   Demo Customer:             customer@example.com / password123
 
 USE vehicle_maintenance_db;
 
@@ -16,6 +17,10 @@ TRUNCATE TABLE `remember_tokens`;
 TRUNCATE TABLE `password_resets`;
 TRUNCATE TABLE `realtime_events`;
 TRUNCATE TABLE `notifications`;
+TRUNCATE TABLE `service_booking_updates`;
+TRUNCATE TABLE `service_bookings`;
+TRUNCATE TABLE `customer_transaction_payments`;
+TRUNCATE TABLE `customer_transactions`;
 TRUNCATE TABLE `maintenance_schedules`;
 TRUNCATE TABLE `service_records`;
 TRUNCATE TABLE `vehicle_mileage_logs`;
@@ -46,11 +51,12 @@ ON DUPLICATE KEY UPDATE
 -- Demo Users (Password is 'password123' hashed with bcrypt cost 12)
 INSERT INTO `users` (`id`, `full_name`, `email`, `email_normalized`, `password`, `phone`, `role`, `status`, `auth_version`) VALUES
 (1, 'Demo Vehicle Owner', 'demo@example.com', 'demo@example.com', '$2y$12$j2rt18dxmqaBEyqgfHB2tevMQSnVcIWxsZ.3Fpo9mQ91usPioH6VW', '1234567890', 'user', 'active', 1),
-(2, 'System Administrator', 'admin@example.com', 'admin@example.com', '$2y$12$j2rt18dxmqaBEyqgfHB2tevMQSnVcIWxsZ.3Fpo9mQ91usPioH6VW', '0987654321', 'admin', 'active', 1);
+(2, 'System Administrator', 'admin@example.com', 'admin@example.com', '$2y$12$j2rt18dxmqaBEyqgfHB2tevMQSnVcIWxsZ.3Fpo9mQ91usPioH6VW', '0987654321', 'admin', 'active', 1),
+(3, 'Demo Customer', 'customer@example.com', 'customer@example.com', '$2y$12$j2rt18dxmqaBEyqgfHB2tevMQSnVcIWxsZ.3Fpo9mQ91usPioH6VW', '09171234567', 'customer', 'active', 1);
 
 -- 1:1 Notification Settings & Vehicle Preferences
-INSERT INTO `notification_settings` (`user_id`) VALUES (1), (2);
-INSERT INTO `vehicle_preferences` (`user_id`) VALUES (1), (2);
+INSERT INTO `notification_settings` (`user_id`) VALUES (1), (2), (3);
+INSERT INTO `vehicle_preferences` (`user_id`) VALUES (1), (2), (3);
 
 -- Demo Vehicles (with normalized plate numbers)
 INSERT INTO `vehicles` (`id`, `user_id`, `plate_number`, `plate_number_normalized`, `vehicle_type`, `make`, `model`, `year`, `color`, `vin_number`, `current_mileage`, `registration_date`, `registration_expiry`, `status`) VALUES
@@ -88,6 +94,28 @@ INSERT INTO `notifications` (`user_id`, `vehicle_id`, `schedule_id`, `type`, `ti
 INSERT INTO `audit_logs` (`user_id`, `actor_type`, `action`, `table_name`, `record_id`) VALUES
 (1, 'USER', 'User registered', 'users', 1),
 (2, 'USER', 'User registered', 'users', 2),
+(3, 'USER', 'User registered', 'users', 3),
 (1, 'USER', 'Added vehicle', 'vehicles', 1),
 (1, 'USER', 'Added vehicle', 'vehicles', 2),
 (2, 'USER', 'Added vehicle', 'vehicles', 3);
+
+-- Demo Customer Service Booking & Live Progress Timeline
+INSERT INTO `service_bookings` (
+    `id`, `booking_code`, `customer_id`, `shop_owner_id`, `maintenance_type_id`, `service_type`,
+    `vehicle_make`, `vehicle_model`, `vehicle_year`, `plate_number`,
+    `preferred_date`, `preferred_time`, `customer_notes`, `status`, `progress_percent`,
+    `estimated_cost`, `owner_notes`
+) VALUES (
+    1, 'BK-20261204-DEMO01', 3, 1, 1, 'Oil & Filter Change',
+    'Toyota', 'Fortuner', 2023, 'NCS-4821',
+    DATE_ADD(CURRENT_DATE, INTERVAL 1 DAY), '10:00',
+    'Please check brake fluid level and tire pressure as well.',
+    'In Progress', 65, 3250.00,
+    'Vehicle checked in on schedule. Synthetic oil drain and new OEM filter installation underway.'
+);
+
+INSERT INTO `service_booking_updates` (`booking_id`, `updated_by_user_id`, `status`, `progress_percent`, `note`) VALUES
+(1, 3, 'Pending', 10, 'Advance service booking submitted by customer.'),
+(1, 1, 'Confirmed', 25, 'Booking confirmed for 10:00 AM bay slot.'),
+(1, 1, 'Checked In', 40, 'Vehicle arrived at service bay; multi-point intake inspection complete.'),
+(1, 1, 'In Progress', 65, 'Synthetic oil & filter change and fluid top-up currently in progress.');

@@ -1,5 +1,5 @@
 <?php
 // settings/profile.php
-// Redirecting to unified settings module
-header("Location: " . dirname(dirname($_SERVER['PHP_SELF'])) . "/settings/index.php#v-pills-profile");
+require_once __DIR__ . '/../config/app.php';
+header("Location: " . BASE_URL . "settings/index.php#v-pills-profile");
 exit;

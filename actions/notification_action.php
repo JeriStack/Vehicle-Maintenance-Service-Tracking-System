@@ -16,6 +16,8 @@ $pdo = Database::getInstance();
 if ($action === 'check_unread') {
     header('Content-Type: application/json');
     try {
+        $role = (string) ($_SESSION['role'] ?? 'user');
+
         $stmt = $pdo->prepare("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0");
         $stmt->execute([$userId]);
         $unreadCount = (int)$stmt->fetchColumn();
@@ -24,11 +26,46 @@ if ($action === 'check_unread') {
         $nstmt->execute([$userId]);
         $latest = $nstmt->fetchAll();
 
+        // Also expose lightweight booking state signature so dashboards & live tracker auto-sync even in HTTP fallback mode
+        $pendingBookings = 0;
+        $bookingVersion = '';
+        if ($role === 'customer') {
+            $bStmt = $pdo->prepare("SELECT MAX(updated_at) AS max_upd, COUNT(*) AS cnt FROM service_bookings WHERE customer_id = ?");
+            $bStmt->execute([$userId]);
+            $bRow = $bStmt->fetch();
+            $bookingVersion = ($bRow['max_upd'] ?? '') . ':' . ($bRow['cnt'] ?? 0);
+        } elseif ($role === 'user') {
+            $bStmt = $pdo->prepare("
+                SELECT
+                    SUM(CASE WHEN status = 'Pending' THEN 1 ELSE 0 END) AS pending,
+                    MAX(updated_at) AS max_upd,
+                    COUNT(*) AS cnt
+                FROM service_bookings
+                WHERE shop_owner_id = ?
+            ");
+            $bStmt->execute([$userId]);
+            $bRow = $bStmt->fetch();
+            $pendingBookings = (int) ($bRow['pending'] ?? 0);
+            $bookingVersion = ($bRow['max_upd'] ?? '') . ':' . ($bRow['cnt'] ?? 0);
+        } elseif ($role === 'admin') {
+            $bRow = $pdo->query("
+                SELECT
+                    SUM(CASE WHEN status = 'Pending' THEN 1 ELSE 0 END) AS pending,
+                    MAX(updated_at) AS max_upd,
+                    COUNT(*) AS cnt
+                FROM service_bookings
+            ")->fetch();
+            $pendingBookings = (int) ($bRow['pending'] ?? 0);
+            $bookingVersion = ($bRow['max_upd'] ?? '') . ':' . ($bRow['cnt'] ?? 0);
+        }
+
         echo json_encode([
-            'status'       => 'ok',
-            'unread_count' => $unreadCount,
-            'latest'       => $latest,
-            'time'         => date('Y-m-d H:i:s')
+            'status'          => 'ok',
+            'unread_count'    => $unreadCount,
+            'latest'          => $latest,
+            'pending_bookings'=> $pendingBookings,
+            'booking_version' => $bookingVersion,
+            'time'            => date('Y-m-d H:i:s')
         ]);
     } catch (\Throwable $e) {
         error_log("Notification Poll Error: " . $e->getMessage(), 3, __DIR__ . '/../logs/app.log');

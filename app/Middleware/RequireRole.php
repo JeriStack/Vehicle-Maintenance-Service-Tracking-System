@@ -37,6 +37,11 @@ class RequireRole
         return new self(['user']);
     }
 
+    public static function customer(): self
+    {
+        return new self(['customer']);
+    }
+
     public static function for(array $roles): self
     {
         return new self($roles);
@@ -57,8 +62,8 @@ class RequireRole
 
         $currentRole = (string) Session::get('role', '');
 
-        // Valid application roles are strictly 'admin' and 'user'
-        $recognizedRoles = ['admin', 'user'];
+        // Valid application roles are strictly 'admin', 'user', and 'customer'
+        $recognizedRoles = ['admin', 'user', 'customer'];
         if (!in_array($currentRole, $recognizedRoles, true)) {
             return $this->forbiddenResponse($request, "Access Denied: Unrecognized account role.");
         }
@@ -84,9 +89,14 @@ class RequireRole
 
         Session::flash('flash_error', $message);
         $baseUrl = rtrim((string) Config::get('app.url'), '/');
-        $fallback = (Session::get('role') === 'admin')
-            ? $baseUrl . '/admin/dashboard.php'
-            : $baseUrl . '/dashboard/index.php';
+        $role = Session::get('role');
+        if ($role === 'admin') {
+            $fallback = $baseUrl . '/admin/dashboard.php';
+        } elseif ($role === 'customer') {
+            $fallback = $baseUrl . '/customer/dashboard.php';
+        } else {
+            $fallback = $baseUrl . '/dashboard/index.php';
+        }
 
         return Response::redirect($fallback);
     }

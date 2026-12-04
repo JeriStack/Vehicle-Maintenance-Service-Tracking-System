@@ -155,4 +155,37 @@ class AuthMiddlewareTest extends TestCase
         // Allowed -> returns null to proceed down pipeline
         $this->assertNull($response);
     }
+
+    public function testRequireRoleAllowsCustomerRole(): void
+    {
+        $_SESSION['user_id'] = 99;
+        $_SESSION['role'] = 'customer';
+        $customerMw = RequireRole::customer();
+
+        $request = new Request([], [], [
+            'REQUEST_METHOD' => 'GET',
+            'REQUEST_URI'    => '/customer/dashboard.php',
+            'HTTP_ACCEPT'    => 'application/json',
+        ]);
+
+        $response = $customerMw->handle($request);
+        $this->assertNull($response);
+    }
+
+    public function testRequireRoleRejectsCustomerFromOwnerRoute(): void
+    {
+        $_SESSION['user_id'] = 99;
+        $_SESSION['role'] = 'customer';
+        $ownerMw = RequireRole::owner();
+
+        $request = new Request([], [], [
+            'REQUEST_METHOD' => 'GET',
+            'REQUEST_URI'    => '/api/my/vehicles',
+            'HTTP_ACCEPT'    => 'application/json',
+        ]);
+
+        $response = $ownerMw->handle($request);
+        $this->assertTrue($response instanceof Response);
+        $this->assertEquals(403, $response->getStatusCode());
+    }
 }

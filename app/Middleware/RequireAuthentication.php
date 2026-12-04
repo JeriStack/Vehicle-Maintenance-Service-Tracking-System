@@ -6,10 +6,12 @@ namespace VMS\Middleware;
 use PDO;
 use Throwable;
 use VMS\Core\Config;
+use VMS\Core\Csrf;
 use VMS\Core\Database;
 use VMS\Core\Request;
 use VMS\Core\Response;
 use VMS\Core\Session;
+use VMS\Security\RememberMeService;
 
 /**
  * Class RequireAuthentication
@@ -25,8 +27,36 @@ class RequireAuthentication
     {
         Session::start();
 
-        // 1. Check if user_id is set in session
+        // 1. Check if user_id is set in session (attempt Remember Me restoration if cookie present)
         $userId = Session::get('user_id');
+        if ((!$userId || !is_numeric($userId)) && !empty($_COOKIE[RememberMeService::COOKIE_NAME])) {
+            try {
+                if (Database::testConnection()) {
+                    $restored = RememberMeService::verifyAndRotate(
+                        Database::getConnection(),
+                        (string) $_COOKIE[RememberMeService::COOKIE_NAME]
+                    );
+                    if ($restored !== null) {
+                        $restoredUser = $restored['user'];
+                        Session::regenerate(true);
+                        Session::set('user_id', (int) $restoredUser['id']);
+                        Session::set('user_name', (string) $restoredUser['full_name']);
+                        Session::set('role', (string) $restoredUser['role']);
+                        Session::set('auth_version', (int) $restoredUser['auth_version']);
+                        Session::set('authenticated_at', time());
+                        Session::set('last_activity', time());
+                        Csrf::rotate();
+                        RememberMeService::setAuthCookie($restored['new_cookie_value'], (int) $restored['expires_ts']);
+                        $userId = (int) $restoredUser['id'];
+                    } else {
+                        RememberMeService::clearAuthCookie();
+                    }
+                }
+            } catch (Throwable) {
+                // Fall through to unauthenticated response
+            }
+        }
+
         if (!$userId || !is_numeric($userId)) {
             return $this->unauthenticatedResponse($request, "Please log in to access this resource.");
         }

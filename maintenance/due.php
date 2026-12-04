@@ -2,6 +2,7 @@
 // maintenance/due.php
 $pageTitle = 'Due Today';
 require_once __DIR__ . '/../includes/header.php';
+requireUser();
 
 $userId = $_SESSION['user_id'];
 

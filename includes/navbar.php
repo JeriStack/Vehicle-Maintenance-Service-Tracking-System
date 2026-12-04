@@ -14,6 +14,14 @@
         
         <div class="collapse navbar-collapse" id="navbarSupportedContent">
             <ul class="navbar-nav ms-auto mt-2 mt-lg-0 align-items-center gap-2">
+                <!-- Real-Time Connection Indicator -->
+                <li class="nav-item d-none d-sm-flex align-items-center">
+                    <span id="wsStatusIndicator" class="vms-ws-pill" role="status" title="Connecting to real-time server..." aria-label="Connecting to real-time server">
+                        <span id="wsStatusDot" class="vms-ws-dot vms-ws-dot-sync" aria-hidden="true"></span>
+                        <span id="wsStatusLabel">Sync</span>
+                    </span>
+                </li>
+
                 <!-- Light / Dark Mode Toggle -->
                 <li class="nav-item">
                     <button type="button" class="nav-link vms-theme-toggle border-0 bg-transparent d-inline-flex align-items-center justify-content-center" id="themeToggleBtn" title="Toggle light/dark theme">
@@ -83,7 +91,10 @@
                     <div class="dropdown-menu dropdown-menu-end shadow border-0 mt-2" aria-labelledby="navbarDropdownUser">
                         <div class="dropdown-header border-bottom py-2">
                             <div class="fw-semibold text-dark"><?php echo htmlspecialchars($_SESSION['user_name'] ?? 'User'); ?></div>
-                            <small class="text-muted"><?php echo (isset($_SESSION['role']) && $_SESSION['role'] === 'admin') ? 'Administrator' : 'Vehicle Owner'; ?></small>
+                            <small class="text-muted"><?php
+                                $navRole = $_SESSION['role'] ?? 'user';
+                                echo $navRole === 'admin' ? 'Administrator' : ($navRole === 'customer' ? 'Customer' : 'Shop / Vehicle Owner');
+                            ?></small>
                         </div>
                         <a class="dropdown-item py-2" href="<?php echo BASE_URL; ?>settings/profile.php"><i class="bi bi-person me-2 text-muted"></i> Profile</a>
                         <a class="dropdown-item py-2" href="<?php echo BASE_URL; ?>settings/password.php"><i class="bi bi-key me-2 text-muted"></i> Change Password</a>

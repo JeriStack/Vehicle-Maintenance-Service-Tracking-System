@@ -2,6 +2,7 @@
 // services/view.php
 $pageTitle = 'View Service Record';
 require_once __DIR__ . '/../includes/header.php';
+requireUser();
 
 if (!isset($_GET['id']) || !is_numeric($_GET['id'])) {
     $_SESSION['flash_error'] = "Invalid service record ID.";
@@ -41,6 +42,9 @@ try {
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h1 class="h3 mb-0 text-gray-800">Service Record Details</h1>
     <div>
+        <a href="<?php echo BASE_URL; ?>transactions/create.php?service_id=<?php echo $serviceId; ?>&vehicle_id=<?php echo (int) $service['vehicle_id']; ?>" class="btn btn-success shadow-sm me-2">
+            <i class="bi bi-receipt-cutoff me-1"></i> Bill Customer
+        </a>
         <a href="<?php echo BASE_URL; ?>services/edit.php?id=<?php echo $serviceId; ?>" class="btn btn-outline-primary shadow-sm me-2">
             <i class="bi bi-pencil me-1"></i> Edit
         </a>
@@ -63,7 +67,7 @@ try {
                 <h4 class="fw-bold mb-1"><?php echo htmlspecialchars($service['service_type']); ?></h4>
                 <p class="text-muted mb-4"><?php echo date('F d, Y', strtotime($service['service_date'])); ?></p>
                 
-                <h2 class="fw-bold text-dark mb-4">$<?php echo number_format($service['cost'], 2); ?></h2>
+                <h2 class="fw-bold text-dark mb-4">₱<?php echo number_format($service['cost'], 2); ?></h2>
                 
                 <div class="d-flex justify-content-center gap-3 mb-4">
                     <div class="text-center">

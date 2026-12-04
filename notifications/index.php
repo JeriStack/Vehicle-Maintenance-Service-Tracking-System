@@ -47,7 +47,7 @@ try {
                 <p class="text-muted">You're all caught up!</p>
             </div>
         <?php else: ?>
-            <div class="list-group list-group-flush">
+            <div class="list-group list-group-flush" id="notificationsPageList">
                 <?php foreach ($notifications as $n): ?>
                     <div class="list-group-item p-4 <?php echo $n['is_read'] ? 'bg-white' : 'bg-light'; ?>">
                         <div class="d-flex w-100 justify-content-between align-items-start">
@@ -56,7 +56,17 @@ try {
                                     <?php if ($n['type'] === 'OVERDUE'): ?>
                                         <i class="bi bi-exclamation-circle text-danger me-2"></i>
                                     <?php elseif ($n['type'] === 'REMINDER'): ?>
-                                        <i class="bi bi-calendar-event text-warning text-dark me-2"></i>
+                                        <i class="bi bi-calendar-event text-warning me-2"></i>
+                                    <?php elseif ($n['type'] === 'BOOKING'): ?>
+                                        <i class="bi bi-calendar-plus text-primary me-2"></i>
+                                    <?php elseif ($n['type'] === 'BOOKING_UPDATE'): ?>
+                                        <i class="bi bi-broadcast text-primary me-2"></i>
+                                    <?php elseif ($n['type'] === 'BOOKING_CANCELLED'): ?>
+                                        <i class="bi bi-x-circle text-danger me-2"></i>
+                                    <?php elseif ($n['type'] === 'INVOICE'): ?>
+                                        <i class="bi bi-receipt-cutoff text-success me-2"></i>
+                                    <?php elseif ($n['type'] === 'PAYMENT'): ?>
+                                        <i class="bi bi-cash-coin text-success me-2"></i>
                                     <?php else: ?>
                                         <i class="bi bi-info-circle text-info me-2"></i>
                                     <?php endif; ?>

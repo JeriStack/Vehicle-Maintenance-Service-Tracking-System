@@ -2,6 +2,7 @@
 // services/index.php
 $pageTitle = 'Service Records';
 require_once __DIR__ . '/../includes/header.php';
+requireUser();
 
 try {
     $pdo = Database::getInstance();
@@ -110,7 +111,7 @@ try {
                                 </td>
                                 <td><span class="fw-medium"><?php echo htmlspecialchars($srv['service_type']); ?></span></td>
                                 <td><?php echo htmlspecialchars($srv['service_provider'] ?: '-'); ?></td>
-                                <td class="fw-medium text-dark">$<?php echo number_format($srv['cost'], 2); ?></td>
+                                <td class="fw-medium text-dark">₱<?php echo number_format($srv['cost'], 2); ?></td>
                                 <td>
                                     <?php if ($srv['status'] === 'Completed'): ?>
                                         <span class="badge bg-success bg-opacity-10 text-success px-2 py-1 border border-success border-opacity-25 rounded-pill">Completed</span>
