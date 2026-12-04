@@ -1,51 +1,79 @@
 // assets/js/app.js
 document.addEventListener('DOMContentLoaded', event => {
-    // Toggle the side navigation
-    const toggleBtns = document.querySelectorAll('.sidebar-toggle-btn, #sidebarToggle');
-    
-    // Restore state from localStorage for desktop
-    const isCollapsed = localStorage.getItem('vms_sidebar_collapsed') === 'true';
-    if (isCollapsed && window.innerWidth >= 768) {
+    // Sidebar Navigation: Desktop icon-only collapse + Mobile off-canvas drawer
+    const desktopToggleBtns = document.querySelectorAll('.sidebar-toggle-btn');
+    const mobileToggleBtn = document.getElementById('sidebarToggle');
+    const mobileCloseBtn = document.getElementById('sidebarMobileClose');
+    const sidebarBackdrop = document.getElementById('sidebarBackdrop');
+    const sidebarNavLinks = document.querySelectorAll('#sidebar-wrapper .vms-sidebar-link');
+    const DESKTOP_BP = 768;
+
+    const isDesktop = () => window.innerWidth >= DESKTOP_BP;
+
+    // Restore desktop collapsed preference
+    let desktopCollapsed = false;
+    try {
+        desktopCollapsed = localStorage.getItem('vms_sidebar_collapsed') === 'true';
+    } catch (e) {}
+
+    if (desktopCollapsed && isDesktop()) {
         document.body.classList.add('sb-sidenav-toggled');
     }
 
-    // Initialize tooltips safely
+    // Initialize tooltips safely for desktop collapsed icon-only rail
     let tooltipList = [];
     try {
-        const initTooltips = () => {
-            const tooltipTriggerList = [].slice.call(document.querySelectorAll('#sidebar-wrapper [data-bs-toggle="tooltip"]'));
-            tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
-                return new bootstrap.Tooltip(tooltipTriggerEl, {
-                    trigger: 'hover',
-                    placement: 'right'
-                });
+        const tooltipTriggerList = [].slice.call(document.querySelectorAll('#sidebar-wrapper [data-bs-toggle="tooltip"]'));
+        tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+            return new bootstrap.Tooltip(tooltipTriggerEl, {
+                trigger: 'hover',
+                placement: 'right'
             });
-        };
-        initTooltips();
+        });
     } catch (err) {
         console.error("Tooltip init error: ", err);
     }
 
+    const closeMobileDrawer = () => {
+        document.body.classList.remove('sb-mobile-open');
+        if (mobileToggleBtn) {
+            mobileToggleBtn.setAttribute('aria-expanded', 'false');
+        }
+    };
+
     const updateUIState = () => {
-        const collapsed = document.body.classList.contains('sb-sidenav-toggled');
-        
-        // Update toggle buttons aria & icons
-        toggleBtns.forEach(btn => {
-            btn.setAttribute('aria-expanded', !collapsed);
+        const desktop = isDesktop();
+        const collapsed = desktop && document.body.classList.contains('sb-sidenav-toggled');
+
+        if (desktop) {
+            closeMobileDrawer();
+            document.body.classList.toggle('sb-sidenav-toggled', desktopCollapsed);
+        } else {
+            // Never apply desktop collapsed width on mobile drawer
+            document.body.classList.remove('sb-sidenav-toggled');
+        }
+
+        const effectiveCollapsed = desktop && document.body.classList.contains('sb-sidenav-toggled');
+
+        desktopToggleBtns.forEach(btn => {
+            btn.setAttribute('aria-expanded', effectiveCollapsed ? 'false' : 'true');
+            const label = effectiveCollapsed ? 'Expand Sidebar (Ctrl+B)' : 'Collapse Sidebar (Ctrl+B)';
+            btn.setAttribute('title', label);
+            btn.setAttribute('aria-label', label);
             const icon = btn.querySelector('.toggle-icon');
             if (icon) {
-                if (collapsed) {
-                    icon.classList.remove('bi-chevron-left');
-                    icon.classList.add('bi-chevron-right');
-                } else {
-                    icon.classList.remove('bi-chevron-right');
-                    icon.classList.add('bi-chevron-left');
-                }
+                icon.classList.toggle('bi-chevron-right', effectiveCollapsed);
+                icon.classList.toggle('bi-chevron-left', !effectiveCollapsed);
             }
         });
 
-        // Update tooltips
-        if (collapsed && window.innerWidth >= 768) {
+        if (mobileToggleBtn) {
+            const mobileOpen = !desktop && document.body.classList.contains('sb-mobile-open');
+            mobileToggleBtn.setAttribute('aria-expanded', mobileOpen ? 'true' : 'false');
+        }
+
+        // Enable tooltips only when desktop sidebar is collapsed into icon-only mode
+        if (effectiveCollapsed) {
             tooltipList.forEach(t => t.enable());
         } else {
             tooltipList.forEach(t => {
@@ -55,17 +83,83 @@ document.addEventListener('DOMContentLoaded', event => {
         }
     };
 
+    const toggleDesktopSidebar = () => {
+        desktopCollapsed = !desktopCollapsed;
+        document.body.classList.toggle('sb-sidenav-toggled', desktopCollapsed);
+        try {
+            localStorage.setItem('vms_sidebar_collapsed', desktopCollapsed ? 'true' : 'false');
+        } catch (e) {}
+        updateUIState();
+    };
+
     updateUIState();
 
-    toggleBtns.forEach(btn => {
-        btn.addEventListener('click', event => {
-            event.preventDefault();
-            document.body.classList.toggle('sb-sidenav-toggled');
-            const collapsed = document.body.classList.contains('sb-sidenav-toggled');
-            localStorage.setItem('vms_sidebar_collapsed', collapsed);
-            updateUIState();
+    desktopToggleBtns.forEach(btn => {
+        btn.addEventListener('click', ev => {
+            ev.preventDefault();
+            if (isDesktop()) {
+                toggleDesktopSidebar();
+            } else {
+                closeMobileDrawer();
+            }
         });
     });
+
+    if (mobileToggleBtn) {
+        mobileToggleBtn.addEventListener('click', ev => {
+            ev.preventDefault();
+            if (isDesktop()) {
+                toggleDesktopSidebar();
+            } else {
+                document.body.classList.toggle('sb-mobile-open');
+                updateUIState();
+            }
+        });
+    }
+
+    if (mobileCloseBtn) {
+        mobileCloseBtn.addEventListener('click', ev => {
+            ev.preventDefault();
+            closeMobileDrawer();
+        });
+    }
+
+    if (sidebarBackdrop) {
+        sidebarBackdrop.addEventListener('click', closeMobileDrawer);
+    }
+
+    // Close mobile drawer when a link is tapped
+    sidebarNavLinks.forEach(link => {
+        link.addEventListener('click', () => {
+            if (!isDesktop()) {
+                closeMobileDrawer();
+            }
+        });
+    });
+
+    // Escape closes mobile drawer; Ctrl+B / Cmd+B toggles desktop sidebar
+    document.addEventListener('keydown', ev => {
+        if (ev.key === 'Escape' && document.body.classList.contains('sb-mobile-open')) {
+            closeMobileDrawer();
+            if (mobileToggleBtn) mobileToggleBtn.focus();
+            return;
+        }
+        if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'b') {
+            const tag = (document.activeElement && document.activeElement.tagName) || '';
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (document.activeElement && document.activeElement.isContentEditable)) {
+                return;
+            }
+            ev.preventDefault();
+            if (isDesktop()) {
+                toggleDesktopSidebar();
+            } else {
+                document.body.classList.toggle('sb-mobile-open');
+                updateUIState();
+            }
+        }
+    });
+
+    window.addEventListener('resize', updateUIState);
 
     // Light / Dark Mode Toggle (2-state system-aware override via <meta name="color-scheme">)
     const themeToggleBtn = document.getElementById('themeToggleBtn');
