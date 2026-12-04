@@ -1,45 +1,72 @@
 <?php
 // config/mail.php
 /**
- * Mail & SMTP Configuration
- * Configure this file to use a real email account (e.g. Gmail, Outlook, Amazon SES, SendGrid, Mailtrap)
+ * Mail & SMTP Configuration (Mailpit-ready by default for local development)
+ *
+ * Reads values from .env (via VMS\Core\Env) or OS environment variables,
+ * supporting both MAIL_* (Laravel/standard .env) and legacy SMTP_* variable names.
+ *
+ * Mailpit defaults:
+ *   SMTP:   127.0.0.1:1025 (no auth, no TLS)
+ *   Web UI: http://localhost:8025
  */
 
+$readMailEnv = static function (array $keys, mixed $default = ''): mixed {
+    foreach ($keys as $key) {
+        if (class_exists(\VMS\Core\Env::class)) {
+            $val = \VMS\Core\Env::get($key, '__VMS_MISSING__');
+            if ($val !== '__VMS_MISSING__') {
+                return $val;
+            }
+        }
+        $envVal = getenv($key);
+        if ($envVal !== false) {
+            return $envVal;
+        }
+    }
+    return $default;
+};
+
 if (!defined('MAIL_DRIVER')) {
-    // Options: 'smtp' (send via SMTP server), 'mail' (PHP native mail()), 'log' (write to logs/mail.log)
-    define('MAIL_DRIVER', getenv('MAIL_DRIVER') ?: 'smtp');
+    // Options: 'smtp' (Mailpit or production SMTP), 'mail' (PHP mail()), 'log' (logs/mail.log)
+    $driver = strtolower(trim((string) $readMailEnv(['MAIL_MAILER', 'MAIL_DRIVER'], 'smtp')));
+    define('MAIL_DRIVER', $driver !== '' ? $driver : 'smtp');
 }
 
 if (!defined('SMTP_HOST')) {
-    // e.g. 'smtp.gmail.com', 'smtp.office365.com', 'sandbox.smtp.mailtrap.io'
-    define('SMTP_HOST', getenv('SMTP_HOST') ?: 'smtp.gmail.com');
+    define('SMTP_HOST', trim((string) $readMailEnv(['MAIL_HOST', 'SMTP_HOST'], '127.0.0.1')));
 }
 
 if (!defined('SMTP_PORT')) {
-    // 587 for TLS, 465 for SSL, 2525 for Mailtrap
-    define('SMTP_PORT', (int)(getenv('SMTP_PORT') ?: 587));
+    define('SMTP_PORT', (int) $readMailEnv(['MAIL_PORT', 'SMTP_PORT'], 1025));
 }
 
 if (!defined('SMTP_USER')) {
-    // Your full email address (e.g. 'your-account@gmail.com')
-    define('SMTP_USER', getenv('SMTP_USER') ?: '');
+    define('SMTP_USER', trim((string) $readMailEnv(['MAIL_USERNAME', 'SMTP_USER'], '')));
 }
 
 if (!defined('SMTP_PASS')) {
-    // Your email password or Google App Password (recommended for Gmail)
-    define('SMTP_PASS', getenv('SMTP_PASS') ?: '');
+    define('SMTP_PASS', (string) $readMailEnv(['MAIL_PASSWORD', 'SMTP_PASS'], ''));
 }
 
 if (!defined('SMTP_ENCRYPTION')) {
-    // 'tls' or 'ssl'
-    define('SMTP_ENCRYPTION', getenv('SMTP_ENCRYPTION') ?: 'tls');
+    // 'none' / '' / null for Mailpit, 'tls' for STARTTLS (587), 'ssl' for SMTPS (465)
+    $enc = $readMailEnv(['MAIL_ENCRYPTION', 'SMTP_ENCRYPTION'], '');
+    $encStr = is_string($enc) ? strtolower(trim($enc)) : '';
+    if ($encStr === 'null' || $encStr === 'false' || $encStr === 'none') {
+        $encStr = '';
+    }
+    define('SMTP_ENCRYPTION', $encStr);
 }
 
 if (!defined('MAIL_FROM_ADDRESS')) {
-    define('MAIL_FROM_ADDRESS', getenv('MAIL_FROM_ADDRESS') ?: 'noreply@vmstracker.com');
+    define('MAIL_FROM_ADDRESS', trim((string) $readMailEnv(['MAIL_FROM_ADDRESS'], 'noreply@vms.local')));
 }
 
 if (!defined('MAIL_FROM_NAME')) {
-    define('MAIL_FROM_NAME', getenv('MAIL_FROM_NAME') ?: 'VMS Tracker');
+    define('MAIL_FROM_NAME', trim((string) $readMailEnv(['MAIL_FROM_NAME'], 'VMS Tracker')));
 }
 
+if (!defined('MAILPIT_UI_URL')) {
+    define('MAILPIT_UI_URL', trim((string) $readMailEnv(['MAILPIT_UI_URL'], 'http://localhost:8025')));
+}

@@ -3,13 +3,13 @@
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../includes/auth.php';
 
+use VMS\Core\Csrf;
+use VMS\Security\RememberMeService;
+
 // Redirect to dashboard if already logged in
 requireGuest();
 
-// Generate CSRF token
-if (empty($_SESSION['csrf_token'])) {
-    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-}
+$prefillEmail = RememberMeService::getRememberedEmail();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -21,7 +21,7 @@ if (empty($_SESSION['csrf_token'])) {
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <!-- Bootstrap Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet">
-    <link href="<?php echo BASE_URL; ?>assets/css/style.css" rel="stylesheet">
+    <link href="<?php echo BASE_URL; ?>assets/css/style.css?v=<?php echo filemtime(__DIR__ . '/../assets/css/style.css'); ?>" rel="stylesheet">
 </head>
 <body class="auth-page">
     <div class="auth-card login-card">
@@ -34,7 +34,7 @@ if (empty($_SESSION['csrf_token'])) {
         <?php require_once __DIR__ . '/../includes/flash.php'; displayFlashMessages(); ?>
         
         <form action="<?php echo BASE_URL; ?>actions/forgot_password_action.php" method="POST" class="auth-form">
-            <input type="hidden" name="csrf_token" value="<?php echo $_SESSION['csrf_token']; ?>">
+            <?php echo Csrf::field(); ?>
             
             <p class="small text-white-50 mb-3">
                 Enter your registered email address below. We'll send you a secure link to reset your password.
@@ -44,7 +44,7 @@ if (empty($_SESSION['csrf_token'])) {
                 <label for="email" class="form-label">Email address</label>
                 <div class="input-group">
                     <span class="input-group-text"><i class="bi bi-envelope"></i></span>
-                    <input type="email" class="form-control" id="email" name="email" placeholder="name@example.com" required autofocus>
+                    <input type="email" class="form-control" id="email" name="email" autocomplete="email" value="<?php echo htmlspecialchars($prefillEmail, ENT_QUOTES, 'UTF-8'); ?>" placeholder="name@example.com" required autofocus>
                 </div>
             </div>
             

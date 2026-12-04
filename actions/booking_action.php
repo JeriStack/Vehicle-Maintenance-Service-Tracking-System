@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../helpers/websocket_helper.php';
+require_once __DIR__ . '/../helpers/mail_helper.php';
 
 use VMS\Core\Csrf;
 use VMS\Services\BookingWorkflow;
@@ -73,7 +74,7 @@ try {
         }
 
         // Verify selected shop owner is an active 'user' account
-        $ownerStmt = $pdo->prepare("SELECT id, full_name FROM users WHERE id = ? AND role = 'user' AND status = 'active'");
+        $ownerStmt = $pdo->prepare("SELECT id, full_name, email FROM users WHERE id = ? AND role = 'user' AND status = 'active'");
         $ownerStmt->execute([$shopOwnerId]);
         $shopOwner = $ownerStmt->fetch();
         if (!$shopOwner) {
@@ -147,6 +148,27 @@ try {
             'updated_by_name'  => $customerName,
             'target_url'       => BASE_URL . 'bookings/manage.php?id=' . $bookingId,
         ], 'BOOKING');
+
+        // Send booking confirmation email to customer and alert email to shop owner via Mailpit/SMTP
+        try {
+            $custEmailStmt = $pdo->prepare("SELECT email, full_name FROM users WHERE id = ? LIMIT 1");
+            $custEmailStmt->execute([$userId]);
+            $custRow = $custEmailStmt->fetch();
+            $bookingMailData = [
+                'booking_code'   => $bookingCode,
+                'service_type'   => $payload['service_type'],
+                'vehicle_make'   => $payload['vehicle_make'],
+                'vehicle_model'  => $payload['vehicle_model'],
+                'plate_number'   => $payload['plate_number'],
+                'schedule_label' => date('M d, Y', strtotime($payload['preferred_date'])) . ' at ' . (BookingWorkflow::TIME_SLOTS[$payload['preferred_time']] ?? $payload['preferred_time']),
+            ];
+            if ($custRow && !empty($custRow['email'])) {
+                MailHelper::sendBookingConfirmation($custRow['email'], $custRow['full_name'], $bookingMailData, BASE_URL . 'customer/track.php?id=' . $bookingId, false);
+            }
+            if (!empty($shopOwner['email'])) {
+                MailHelper::sendBookingConfirmation($shopOwner['email'], $shopOwner['full_name'], $bookingMailData, BASE_URL . 'bookings/manage.php?id=' . $bookingId, true);
+            }
+        } catch (\Throwable) {}
 
         $_SESSION['flash_success'] = "Booking {$bookingCode} submitted! You can track live progress below.";
         header("Location: " . BASE_URL . "customer/track.php?id=" . $bookingId);
@@ -260,6 +282,23 @@ try {
             'updated_by_name'      => (string) ($_SESSION['user_name'] ?? 'Shop Owner'),
             'target_url'           => BASE_URL . 'customer/track.php?id=' . $bookingId,
         ], 'BOOKING_UPDATE');
+
+        // Send milestone email to customer on key stages
+        if (in_array($newStatus, ['Confirmed', 'Ready for Pickup', 'Completed', 'Cancelled'], true)) {
+            try {
+                $cStmt = $pdo->prepare("SELECT email, full_name FROM users WHERE id = ? LIMIT 1");
+                $cStmt->execute([(int) $booking['customer_id']]);
+                $cRow = $cStmt->fetch();
+                if ($cRow && !empty($cRow['email'])) {
+                    MailHelper::sendBookingStatusUpdate($cRow['email'], $cRow['full_name'], [
+                        'booking_code'     => $booking['booking_code'],
+                        'service_type'     => $booking['service_type'],
+                        'status'           => $newStatus,
+                        'progress_percent' => $progress,
+                    ], $timelineNote, BASE_URL . 'customer/track.php?id=' . $bookingId);
+                }
+            } catch (\Throwable) {}
+        }
 
         $_SESSION['flash_success'] = "Booking {$booking['booking_code']} updated to {$newStatus} ({$progress}%). Customer notified!";
         header("Location: " . BASE_URL . "bookings/manage.php?id=" . $bookingId);
@@ -451,6 +490,19 @@ try {
             'target_url'       => BASE_URL . 'customer/track.php?id=' . $bookingId,
         ], 'INVOICE');
 
+        if (!empty($booking['customer_email'])) {
+            try {
+                MailHelper::sendInvoiceOrPaymentReceipt($booking['customer_email'], $booking['customer_name'], [
+                    'reference_no'   => $refNo,
+                    'amount'         => $billAmount,
+                    'amount_paid'    => 0.0,
+                    'balance'        => $billAmount,
+                    'payment_status' => 'Pending',
+                    'is_payment'     => false,
+                ], BASE_URL . 'customer/track.php?id=' . $bookingId);
+            } catch (\Throwable) {}
+        }
+
         $_SESSION['flash_success'] = "Customer invoice {$refNo} (₱" . number_format($billAmount, 2) . ") generated and customer notified!";
         header("Location: " . BASE_URL . "transactions/view.php?id=" . $txId);
         exit;
@@ -525,6 +577,22 @@ try {
             'updated_by_name'  => (string) ($_SESSION['user_name'] ?? 'Shop Owner'),
             'target_url'       => BASE_URL . 'customer/track.php?id=' . $bookingId,
         ], 'BOOKING_UPDATE');
+
+        if (in_array($nextStage, ['Confirmed', 'Ready for Pickup', 'Completed'], true)) {
+            try {
+                $cStmt = $pdo->prepare("SELECT email, full_name FROM users WHERE id = ? LIMIT 1");
+                $cStmt->execute([(int) $booking['customer_id']]);
+                $cRow = $cStmt->fetch();
+                if ($cRow && !empty($cRow['email'])) {
+                    MailHelper::sendBookingStatusUpdate($cRow['email'], $cRow['full_name'], [
+                        'booking_code'     => $booking['booking_code'],
+                        'service_type'     => $booking['service_type'],
+                        'status'           => $nextStage,
+                        'progress_percent' => $progress,
+                    ], $note, BASE_URL . 'customer/track.php?id=' . $bookingId);
+                }
+            } catch (\Throwable) {}
+        }
 
         $_SESSION['flash_success'] = "Booking {$booking['booking_code']} advanced to {$nextStage} ({$progress}%). Customer notified!";
         header("Location: " . ($returnTo === 'index' ? BASE_URL . "bookings/index.php" : BASE_URL . "bookings/manage.php?id=" . $bookingId));

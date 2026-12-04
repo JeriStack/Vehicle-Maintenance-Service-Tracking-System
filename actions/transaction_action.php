@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../helpers/websocket_helper.php';
+require_once __DIR__ . '/../helpers/mail_helper.php';
 
 use VMS\Core\Csrf;
 use VMS\Services\TransactionCalculator;
@@ -390,6 +391,26 @@ try {
             ],
             'PAYMENT'
         );
+
+        if ($linkedBooking) {
+            try {
+                $cStmt = $pdo->prepare("SELECT email, full_name FROM users WHERE id = ? LIMIT 1");
+                $cStmt->execute([(int) $linkedBooking['customer_id']]);
+                $cRow = $cStmt->fetch();
+                if ($cRow && !empty($cRow['email'])) {
+                    MailHelper::sendInvoiceOrPaymentReceipt($cRow['email'], $cRow['full_name'], [
+                        'reference_no'   => $tx['reference_no'],
+                        'amount'         => $totalAmount,
+                        'paid_now'       => $recordedAmount,
+                        'amount_paid'    => $newPaid,
+                        'balance'        => TransactionCalculator::calculateBalance($totalAmount, $newPaid, $newStatus),
+                        'payment_method' => $paymentMethod,
+                        'payment_status' => $newStatus,
+                        'is_payment'     => true,
+                    ], BASE_URL . 'customer/track.php?id=' . (int) $linkedBooking['id']);
+                }
+            } catch (\Throwable) {}
+        }
 
         $_SESSION['flash_success'] = "Payment of ₱" . number_format($recordedAmount, 2) . " recorded! Status is now {$newStatus}.";
         header("Location: " . BASE_URL . "transactions/view.php?id=" . $txId);

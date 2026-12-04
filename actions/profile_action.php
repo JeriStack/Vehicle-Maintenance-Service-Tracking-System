@@ -2,6 +2,7 @@
 // actions/profile_action.php
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../helpers/mail_helper.php';
 
 use VMS\Core\Csrf;
 use VMS\Core\Session;
@@ -57,7 +58,7 @@ try {
         $new = (string) ($_POST['new_password'] ?? '');
         $confirm = (string) ($_POST['confirm_password'] ?? '');
 
-        $stmt = $pdo->prepare("SELECT password, auth_version FROM users WHERE id = ?");
+        $stmt = $pdo->prepare("SELECT full_name, email, password, auth_version FROM users WHERE id = ?");
         $stmt->execute([$userId]);
         $userRow = $stmt->fetch();
 
@@ -89,6 +90,12 @@ try {
             Session::regenerate();
             $_SESSION['auth_version'] = $newAuthVersion;
             Csrf::rotate();
+
+            if (!empty($userRow['email'])) {
+                try {
+                    MailHelper::sendPasswordChangedNotice($userRow['email'], $userRow['full_name'] ?? 'User');
+                } catch (\Throwable) {}
+            }
 
             $_SESSION['flash_success'] = "Password updated securely.";
         }

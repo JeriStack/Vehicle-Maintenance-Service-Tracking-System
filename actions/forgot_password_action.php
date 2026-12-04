@@ -34,7 +34,7 @@ try {
     $stmt->execute([$emailNormalized]);
     $user = $stmt->fetch();
 
-    if ($user && (!isset($user['status']) || $user['status'] !== 'inactive')) {
+    if ($user && ($user['status'] ?? '') === 'active') {
         $plainToken = bin2hex(random_bytes(32));
         $tokenHash  = hash('sha256', $plainToken);
         $expiresAt  = date('Y-m-d H:i:s', time() + 3600);
@@ -48,8 +48,8 @@ try {
         $resetLink = BASE_URL . "auth/reset_password.php?token=" . urlencode($plainToken) . "&email=" . urlencode($emailNormalized);
         MailHelper::sendPasswordReset($user['email'], $user['full_name'], $resetLink);
 
-        $logStmt = $pdo->prepare("INSERT INTO audit_logs (user_id, action) VALUES (?, ?)");
-        $logStmt->execute([$user['id'], 'Requested password reset']);
+        $logStmt = $pdo->prepare("INSERT INTO audit_logs (user_id, action, table_name, record_id) VALUES (?, ?, 'users', ?)");
+        $logStmt->execute([(int) $user['id'], 'Requested password reset', (int) $user['id']]);
     }
 
     // Always show generic message to avoid email enumeration
