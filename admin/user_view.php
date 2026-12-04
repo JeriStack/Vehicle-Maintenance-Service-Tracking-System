@@ -69,8 +69,10 @@ try {
                 <div class="mb-3">
                     <?php if ($user['role'] === 'admin'): ?>
                         <span class="badge bg-primary rounded-pill px-3 py-2">Administrator</span>
+                    <?php elseif ($user['role'] === 'customer'): ?>
+                        <span class="badge bg-info text-dark rounded-pill px-3 py-2">Customer</span>
                     <?php else: ?>
-                        <span class="badge bg-secondary rounded-pill px-3 py-2">Vehicle Owner</span>
+                        <span class="badge bg-secondary rounded-pill px-3 py-2">Shop / Vehicle Owner</span>
                     <?php endif; ?>
                 </div>
                 
@@ -233,7 +235,13 @@ try {
                         <div class="form-check mb-2">
                             <input class="form-check-input" type="radio" name="new_role" id="roleUser" value="user" <?php echo $user['role'] === 'user' ? 'checked' : ''; ?>>
                             <label class="form-check-label" for="roleUser">
-                                Vehicle Owner (Normal User)
+                                Shop / Vehicle Owner
+                            </label>
+                        </div>
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="radio" name="new_role" id="roleCustomer" value="customer" <?php echo $user['role'] === 'customer' ? 'checked' : ''; ?>>
+                            <label class="form-check-label" for="roleCustomer">
+                                Customer (Book &amp; Track Services)
                             </label>
                         </div>
                         <div class="form-check mb-3">

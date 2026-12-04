@@ -90,7 +90,7 @@ try {
 
     // 6. Role Recognition Validation
     $role = (string) ($user['role'] ?? '');
-    if (!in_array($role, ['user', 'admin'], true)) {
+    if (!in_array($role, ['user', 'admin', 'customer'], true)) {
         $_SESSION['flash_error'] = $genericError;
         header("Location: " . BASE_URL . "auth/login.php");
         exit;
@@ -156,6 +156,8 @@ try {
     // 13. Role-Based Dashboard Redirection
     if ($role === 'admin') {
         header("Location: " . BASE_URL . "admin/dashboard.php");
+    } elseif ($role === 'customer') {
+        header("Location: " . BASE_URL . "customer/dashboard.php");
     } else {
         header("Location: " . BASE_URL . "dashboard/index.php");
     }

@@ -50,6 +50,26 @@
             <a href="<?php echo BASE_URL; ?>admin/settings.php" class="list-group-item list-group-item-action bg-transparent text-white border-0 py-3 <?php echo strpos($_SERVER['REQUEST_URI'], 'admin/settings') !== false ? 'active' : ''; ?>" data-bs-toggle="tooltip" data-bs-placement="right" title="Settings">
                 <i class="bi bi-gear me-2"></i> <span class="nav-text">Settings</span>
             </a>
+        <?php elseif (isset($_SESSION['role']) && $_SESSION['role'] === 'customer'): ?>
+            <a href="<?php echo BASE_URL; ?>customer/dashboard.php" class="list-group-item list-group-item-action bg-transparent text-white border-0 py-3 <?php echo strpos($_SERVER['REQUEST_URI'], 'customer/dashboard') !== false ? 'active' : ''; ?>" data-bs-toggle="tooltip" data-bs-placement="right" title="Dashboard">
+                <i class="bi bi-speedometer2 me-2"></i> <span class="nav-text">Dashboard</span>
+            </a>
+
+            <a href="<?php echo BASE_URL; ?>customer/book.php" class="list-group-item list-group-item-action bg-transparent text-white border-0 py-3 <?php echo strpos($_SERVER['REQUEST_URI'], 'customer/book.php') !== false ? 'active' : ''; ?>" data-bs-toggle="tooltip" data-bs-placement="right" title="Book a Service">
+                <i class="bi bi-calendar-plus me-2"></i> <span class="nav-text">Book a Service</span>
+            </a>
+
+            <a href="<?php echo BASE_URL; ?>customer/bookings.php" class="list-group-item list-group-item-action bg-transparent text-white border-0 py-3 <?php echo (strpos($_SERVER['REQUEST_URI'], 'customer/bookings') !== false || strpos($_SERVER['REQUEST_URI'], 'customer/track') !== false) ? 'active' : ''; ?>" data-bs-toggle="tooltip" data-bs-placement="right" title="My Bookings & Tracking">
+                <i class="bi bi-broadcast me-2"></i> <span class="nav-text">Track Services</span>
+            </a>
+
+            <a href="<?php echo BASE_URL; ?>notifications/index.php" class="list-group-item list-group-item-action bg-transparent text-white border-0 py-3 <?php echo strpos($_SERVER['REQUEST_URI'], 'notifications') !== false ? 'active' : ''; ?>" data-bs-toggle="tooltip" data-bs-placement="right" title="Notifications">
+                <i class="bi bi-bell me-2"></i> <span class="nav-text">Notifications</span>
+            </a>
+
+            <a href="<?php echo BASE_URL; ?>settings/index.php" class="list-group-item list-group-item-action bg-transparent text-white border-0 py-3 <?php echo strpos($_SERVER['REQUEST_URI'], 'settings') !== false ? 'active' : ''; ?>" data-bs-toggle="tooltip" data-bs-placement="right" title="Settings">
+                <i class="bi bi-gear me-2"></i> <span class="nav-text">Settings</span>
+            </a>
         <?php else: ?>
             <a href="<?php echo BASE_URL; ?>dashboard/index.php" class="list-group-item list-group-item-action bg-transparent text-white border-0 py-3 <?php echo strpos($_SERVER['REQUEST_URI'], 'dashboard') !== false ? 'active' : ''; ?>" data-bs-toggle="tooltip" data-bs-placement="right" title="Dashboard">
                 <i class="bi bi-speedometer2 me-2"></i> <span class="nav-text">Dashboard</span>
@@ -61,6 +81,10 @@
             
             <a href="<?php echo BASE_URL; ?>services/index.php" class="list-group-item list-group-item-action bg-transparent text-white border-0 py-3 <?php echo strpos($_SERVER['REQUEST_URI'], 'services') !== false ? 'active' : ''; ?>" data-bs-toggle="tooltip" data-bs-placement="right" title="Service Records">
                 <i class="bi bi-tools me-2"></i> <span class="nav-text">Service Records</span>
+            </a>
+
+            <a href="<?php echo BASE_URL; ?>bookings/index.php" class="list-group-item list-group-item-action bg-transparent text-white border-0 py-3 <?php echo strpos($_SERVER['REQUEST_URI'], 'bookings') !== false ? 'active' : ''; ?>" data-bs-toggle="tooltip" data-bs-placement="right" title="Customer Bookings">
+                <i class="bi bi-calendar2-check me-2"></i> <span class="nav-text">Bookings</span>
             </a>
 
             <a href="<?php echo BASE_URL; ?>transactions/index.php" class="list-group-item list-group-item-action bg-transparent text-white border-0 py-3 <?php echo strpos($_SERVER['REQUEST_URI'], 'transactions') !== false ? 'active' : ''; ?>" data-bs-toggle="tooltip" data-bs-placement="right" title="Customer Transactions">

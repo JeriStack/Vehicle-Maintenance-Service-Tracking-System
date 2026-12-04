@@ -458,4 +458,71 @@ class DatabaseIntegrationTest extends TestCase
         $remaining = (int) self::$testDb->query("SELECT COUNT(*) FROM customer_transaction_payments WHERE transaction_id = " . (int) $tx['id'])->fetchColumn();
         $this->assertSame(0, $remaining, "Deleting parent transaction must cascade delete payment ledger entries");
     }
+
+    /**
+     * 14. Test Customer Role, Service Bookings, and Progress Timeline Cascade (Migration 18)
+     */
+    public function testServiceBookingsAndProgressTimeline(): void
+    {
+        foreach (['service_bookings', 'service_booking_updates'] as $table) {
+            $exists = self::$testDb->query("SHOW TABLES LIKE '{$table}'")->fetchColumn();
+            $this->assertSame($table, $exists, "Table '{$table}' must exist");
+        }
+
+        // Insert a customer user
+        $uIns = self::$testDb->prepare("
+            INSERT INTO users (full_name, email, email_normalized, password, role, status)
+            VALUES (?, ?, ?, ?, 'customer', 'active')
+        ");
+        $uIns->execute(['Test Customer', 'cust@example.com', 'cust@example.com', 'hashed_pw']);
+        $customerId = (int) self::$testDb->lastInsertId();
+        $this->assertTrue($customerId > 0, "Customer role user must be accepted by users.role ENUM");
+
+        $ownerId = (int) self::$testDb->query("SELECT id FROM users WHERE role = 'user' LIMIT 1")->fetchColumn();
+        $this->assertTrue($ownerId > 0, "Shop owner user should exist");
+
+        $bIns = self::$testDb->prepare("
+            INSERT INTO service_bookings (
+                booking_code, customer_id, shop_owner_id, service_type,
+                vehicle_make, vehicle_model, vehicle_year, plate_number,
+                preferred_date, preferred_time, status, progress_percent, estimated_cost
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ");
+        $bIns->execute([
+            'BK-20261204-TEST01', $customerId, $ownerId, 'Oil & Filter Change',
+            'Toyota', 'Vios', 2023, 'ABC-9999',
+            '2026-12-10', '10:00', 'Pending', 10, 2500.00
+        ]);
+        $bookingId = (int) self::$testDb->lastInsertId();
+        $this->assertTrue($bookingId > 0, "Service booking must insert successfully");
+
+        // Duplicate booking_code must fail
+        $dupRejected = false;
+        try {
+            $bIns->execute([
+                'BK-20261204-TEST01', $customerId, $ownerId, 'Brake Check',
+                'Honda', 'City', 2022, 'XYZ-1111',
+                '2026-12-11', '14:00', 'Pending', 10, 1800.00
+            ]);
+        } catch (PDOException $e) {
+            $dupRejected = true;
+        }
+        $this->assertTrue($dupRejected, "Duplicate booking_code must be rejected by unique constraint");
+
+        // Add timeline updates
+        $updIns = self::$testDb->prepare("
+            INSERT INTO service_booking_updates (booking_id, updated_by_user_id, status, progress_percent, note)
+            VALUES (?, ?, ?, ?, ?)
+        ");
+        $updIns->execute([$bookingId, $customerId, 'Pending', 10, 'Booking submitted']);
+        $updIns->execute([$bookingId, $ownerId, 'In Progress', 65, 'Oil change started']);
+
+        $updCount = (int) self::$testDb->query("SELECT COUNT(*) FROM service_booking_updates WHERE booking_id = {$bookingId}")->fetchColumn();
+        $this->assertSame(2, $updCount, "Both timeline entries must be persisted");
+
+        // Deleting parent booking must cascade delete timeline updates
+        self::$testDb->exec("DELETE FROM service_bookings WHERE id = {$bookingId}");
+        $remainingUpdates = (int) self::$testDb->query("SELECT COUNT(*) FROM service_booking_updates WHERE booking_id = {$bookingId}")->fetchColumn();
+        $this->assertSame(0, $remainingUpdates, "Deleting booking must cascade delete progress updates");
+    }
 }

@@ -145,13 +145,19 @@ function requireLogin() {
     }
 }
 
+function dashboardUrlForRole(?string $role): string {
+    if ($role === 'admin') {
+        return BASE_URL . "admin/dashboard.php";
+    }
+    if ($role === 'customer') {
+        return BASE_URL . "customer/dashboard.php";
+    }
+    return BASE_URL . "dashboard/index.php";
+}
+
 function requireGuest() {
     if (isLoggedIn()) {
-        if (isAdmin()) {
-            header("Location: " . BASE_URL . "admin/dashboard.php");
-        } else {
-            header("Location: " . BASE_URL . "dashboard/index.php");
-        }
+        header("Location: " . dashboardUrlForRole(currentUserRole()));
         exit;
     }
 }
@@ -164,12 +170,16 @@ function isUser() {
     return isLoggedIn() && isset($_SESSION['role']) && $_SESSION['role'] === 'user';
 }
 
+function isCustomer() {
+    return isLoggedIn() && isset($_SESSION['role']) && $_SESSION['role'] === 'customer';
+}
+
 function requireAdmin() {
     requireLogin();
     if (!isAdmin()) {
         header("HTTP/1.1 403 Forbidden");
         $_SESSION['flash_error'] = "Access denied. Administrator privileges required.";
-        header("Location: " . BASE_URL . "dashboard/index.php");
+        header("Location: " . dashboardUrlForRole(currentUserRole()));
         exit;
     }
 }
@@ -178,8 +188,18 @@ function requireUser() {
     requireLogin();
     if (!isUser()) {
         header("HTTP/1.1 403 Forbidden");
-        $_SESSION['flash_error'] = "Access denied.";
-        header("Location: " . BASE_URL . "admin/dashboard.php");
+        $_SESSION['flash_error'] = "Access denied. Shop / Vehicle Owner privileges required.";
+        header("Location: " . dashboardUrlForRole(currentUserRole()));
+        exit;
+    }
+}
+
+function requireCustomer() {
+    requireLogin();
+    if (!isCustomer()) {
+        header("HTTP/1.1 403 Forbidden");
+        $_SESSION['flash_error'] = "Access denied. Customer account required.";
+        header("Location: " . dashboardUrlForRole(currentUserRole()));
         exit;
     }
 }

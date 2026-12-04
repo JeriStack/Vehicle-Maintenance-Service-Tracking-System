@@ -56,7 +56,8 @@ try {
                 <form action="" method="GET" class="d-flex justify-content-md-end">
                     <select name="role" class="form-select form-select-sm me-2" style="width: auto;" onchange="this.form.submit()">
                         <option value="">All Roles</option>
-                        <option value="user" <?php echo $roleFilter === 'user' ? 'selected' : ''; ?>>Vehicle Owner / User</option>
+                        <option value="user" <?php echo $roleFilter === 'user' ? 'selected' : ''; ?>>Shop / Vehicle Owner</option>
+                        <option value="customer" <?php echo $roleFilter === 'customer' ? 'selected' : ''; ?>>Customer</option>
                         <option value="admin" <?php echo $roleFilter === 'admin' ? 'selected' : ''; ?>>Administrator</option>
                     </select>
                     <div class="input-group input-group-sm" style="width: 250px;">
@@ -100,8 +101,10 @@ try {
                                 <td>
                                     <?php if ($u['role'] === 'admin'): ?>
                                         <span class="badge bg-primary rounded-pill px-3">Admin</span>
+                                    <?php elseif ($u['role'] === 'customer'): ?>
+                                        <span class="badge bg-info text-dark rounded-pill px-3">Customer</span>
                                     <?php else: ?>
-                                        <span class="badge bg-secondary rounded-pill px-3">User</span>
+                                        <span class="badge bg-secondary rounded-pill px-3">Shop / Owner</span>
                                     <?php endif; ?>
                                 </td>
                                 <td><?php echo $u['vehicle_count']; ?></td>

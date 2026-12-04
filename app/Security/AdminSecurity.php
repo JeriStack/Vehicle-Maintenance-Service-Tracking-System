@@ -108,7 +108,7 @@ class AdminSecurity
         string $newRole,
         string $adminPassword
     ): array {
-        if (!in_array($newRole, ['user', 'admin'], true)) {
+        if (!in_array($newRole, ['user', 'admin', 'customer'], true)) {
             return ['success' => false, 'message' => "Invalid role selected."];
         }
 
@@ -135,7 +135,7 @@ class AdminSecurity
             $oldRole = (string) $targetUser['role'];
 
             // Demoting an admin requires last-admin verification
-            if ($oldRole === 'admin' && $newRole === 'user') {
+            if ($oldRole === 'admin' && $newRole !== 'admin') {
                 if (!self::canDemoteOrDeactivateAdmin($pdo, $targetUserId)) {
                     $pdo->rollBack();
                     return ['success' => false, 'message' => "Operation rejected: Cannot demote the last active system administrator."];

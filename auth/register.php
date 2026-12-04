@@ -35,6 +35,24 @@ if (empty($_SESSION['csrf_token'])) {
         
         <form action="<?php echo BASE_URL; ?>actions/register_action.php" method="POST" class="auth-form">
             <input type="hidden" name="csrf_token" value="<?php echo $_SESSION['csrf_token']; ?>">
+
+            <div class="mb-3">
+                <label class="form-label">Account Type</label>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <input type="radio" class="btn-check" name="account_type" id="typeOwner" value="user" checked>
+                        <label class="btn btn-outline-light w-100 py-2 small" for="typeOwner">
+                            <i class="bi bi-shop me-1"></i> Shop / Vehicle Owner
+                        </label>
+                    </div>
+                    <div class="col-6">
+                        <input type="radio" class="btn-check" name="account_type" id="typeCustomer" value="customer">
+                        <label class="btn btn-outline-light w-100 py-2 small" for="typeCustomer">
+                            <i class="bi bi-person-badge me-1"></i> Customer
+                        </label>
+                    </div>
+                </div>
+            </div>
             
             <div class="mb-3">
                 <label for="full_name" class="form-label">Full Name</label>

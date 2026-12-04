@@ -83,7 +83,10 @@
                     <div class="dropdown-menu dropdown-menu-end shadow border-0 mt-2" aria-labelledby="navbarDropdownUser">
                         <div class="dropdown-header border-bottom py-2">
                             <div class="fw-semibold text-dark"><?php echo htmlspecialchars($_SESSION['user_name'] ?? 'User'); ?></div>
-                            <small class="text-muted"><?php echo (isset($_SESSION['role']) && $_SESSION['role'] === 'admin') ? 'Administrator' : 'Vehicle Owner'; ?></small>
+                            <small class="text-muted"><?php
+                                $navRole = $_SESSION['role'] ?? 'user';
+                                echo $navRole === 'admin' ? 'Administrator' : ($navRole === 'customer' ? 'Customer' : 'Shop / Vehicle Owner');
+                            ?></small>
                         </div>
                         <a class="dropdown-item py-2" href="<?php echo BASE_URL; ?>settings/profile.php"><i class="bi bi-person me-2 text-muted"></i> Profile</a>
                         <a class="dropdown-item py-2" href="<?php echo BASE_URL; ?>settings/password.php"><i class="bi bi-key me-2 text-muted"></i> Change Password</a>

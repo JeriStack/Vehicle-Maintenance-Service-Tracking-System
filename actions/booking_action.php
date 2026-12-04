@@ -1,0 +1,415 @@
+<?php
+// actions/booking_action.php
+require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../helpers/websocket_helper.php';
+
+use VMS\Core\Csrf;
+use VMS\Services\BookingWorkflow;
+use VMS\Services\TransactionCalculator;
+
+requireLogin();
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header("Location: " . dashboardUrlForRole(currentUserRole()));
+    exit;
+}
+
+if (!Csrf::validate($_POST['csrf_token'] ?? null)) {
+    $_SESSION['flash_error'] = "Invalid request or security token expired. Please try again.";
+    header("Location: " . dashboardUrlForRole(currentUserRole()));
+    exit;
+}
+
+$action = (string) ($_POST['action'] ?? '');
+$userId = (int) $_SESSION['user_id'];
+$role = (string) ($_SESSION['role'] ?? '');
+
+try {
+    $pdo = Database::getInstance();
+
+    if ($action === 'create_booking') {
+        if ($role !== 'customer') {
+            $_SESSION['flash_error'] = "Only customer accounts can submit advance service bookings.";
+            header("Location: " . dashboardUrlForRole($role));
+            exit;
+        }
+
+        $shopOwnerId = (int) ($_POST['shop_owner_id'] ?? 0);
+        $mtId = !empty($_POST['maintenance_type_id']) && is_numeric($_POST['maintenance_type_id']) ? (int) $_POST['maintenance_type_id'] : null;
+        $serviceType = trim((string) ($_POST['service_type'] ?? ''));
+
+        // If maintenance_type_id chosen and service_type empty, resolve name from catalog
+        if ($mtId !== null) {
+            $mtStmt = $pdo->prepare("SELECT id, name FROM maintenance_types WHERE id = ? AND is_active = 1");
+            $mtStmt->execute([$mtId]);
+            $mtRow = $mtStmt->fetch();
+            if ($mtRow) {
+                if ($serviceType === '') {
+                    $serviceType = (string) $mtRow['name'];
+                }
+            } else {
+                $mtId = null;
+            }
+        }
+
+        $payload = [
+            'shop_owner_id'  => $shopOwnerId,
+            'service_type'   => $serviceType,
+            'vehicle_make'   => trim((string) ($_POST['vehicle_make'] ?? '')),
+            'vehicle_model'  => trim((string) ($_POST['vehicle_model'] ?? '')),
+            'vehicle_year'   => !empty($_POST['vehicle_year']) ? (int) $_POST['vehicle_year'] : null,
+            'plate_number'   => strtoupper(trim((string) ($_POST['plate_number'] ?? ''))),
+            'preferred_date' => trim((string) ($_POST['preferred_date'] ?? '')),
+            'preferred_time' => trim((string) ($_POST['preferred_time'] ?? '09:00')),
+            'customer_notes' => trim((string) ($_POST['customer_notes'] ?? '')),
+        ];
+
+        $errors = BookingWorkflow::validateBookingPayload($payload);
+        if (!empty($errors)) {
+            $_SESSION['flash_error'] = implode(' ', $errors);
+            header("Location: " . BASE_URL . "customer/book.php");
+            exit;
+        }
+
+        // Verify selected shop owner is an active 'user' account
+        $ownerStmt = $pdo->prepare("SELECT id, full_name FROM users WHERE id = ? AND role = 'user' AND status = 'active'");
+        $ownerStmt->execute([$shopOwnerId]);
+        $shopOwner = $ownerStmt->fetch();
+        if (!$shopOwner) {
+            $_SESSION['flash_error'] = "Selected shop is unavailable. Please choose another shop.";
+            header("Location: " . BASE_URL . "customer/book.php");
+            exit;
+        }
+
+        $bookingCode = BookingWorkflow::generateBookingCode(str_replace('-', '', $payload['preferred_date']));
+        $initialProgress = BookingWorkflow::progressForStatus('Pending');
+
+        $pdo->beginTransaction();
+
+        $ins = $pdo->prepare("
+            INSERT INTO service_bookings (
+                booking_code, customer_id, shop_owner_id, maintenance_type_id, service_type,
+                vehicle_make, vehicle_model, vehicle_year, plate_number,
+                preferred_date, preferred_time, customer_notes, status, progress_percent
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pending', ?)
+        ");
+        $ins->execute([
+            $bookingCode,
+            $userId,
+            $shopOwnerId,
+            $mtId,
+            $payload['service_type'],
+            $payload['vehicle_make'],
+            $payload['vehicle_model'],
+            $payload['vehicle_year'],
+            $payload['plate_number'],
+            $payload['preferred_date'],
+            $payload['preferred_time'],
+            $payload['customer_notes'] !== '' ? $payload['customer_notes'] : null,
+            $initialProgress,
+        ]);
+        $bookingId = (int) $pdo->lastInsertId();
+
+        // Initial timeline update
+        $updTimeline = $pdo->prepare("
+            INSERT INTO service_booking_updates (booking_id, updated_by_user_id, status, progress_percent, note)
+            VALUES (?, ?, 'Pending', ?, ?)
+        ");
+        $updTimeline->execute([
+            $bookingId,
+            $userId,
+            $initialProgress,
+            "Advance service booking submitted for {$payload['preferred_date']} at " . (BookingWorkflow::TIME_SLOTS[$payload['preferred_time']] ?? $payload['preferred_time']) . ".",
+        ]);
+
+        // Notify shop owner
+        $customerName = (string) ($_SESSION['user_name'] ?? 'Customer');
+        $notifTitle = "New Service Booking ({$bookingCode})";
+        $notifMsg = "{$customerName} booked {$payload['service_type']} for {$payload['vehicle_make']} {$payload['vehicle_model']} ({$payload['plate_number']}) on {$payload['preferred_date']}.";
+        $notifStmt = $pdo->prepare("
+            INSERT INTO notifications (user_id, type, title, message, is_read)
+            VALUES (?, 'BOOKING', ?, ?, 0)
+        ");
+        $notifStmt->execute([$shopOwnerId, $notifTitle, $notifMsg]);
+
+        $logStmt = $pdo->prepare("INSERT INTO audit_logs (user_id, action, table_name, record_id) VALUES (?, ?, 'service_bookings', ?)");
+        $logStmt->execute([$userId, "Created service booking {$bookingCode}", $bookingId]);
+
+        $pdo->commit();
+
+        WebSocketHelper::notifyUser($shopOwnerId, 'BOOKING_CREATED', [
+            'id'           => $bookingId,
+            'booking_code' => $bookingCode,
+            'title'        => $notifTitle,
+            'message'      => $notifMsg,
+        ]);
+
+        $_SESSION['flash_success'] = "Booking {$bookingCode} submitted! You can track live progress below.";
+        header("Location: " . BASE_URL . "customer/track.php?id=" . $bookingId);
+        exit;
+
+    } elseif ($action === 'update_progress') {
+        if ($role !== 'user') {
+            $_SESSION['flash_error'] = "Only shop owners can update booking service progress.";
+            header("Location: " . dashboardUrlForRole($role));
+            exit;
+        }
+
+        $bookingId = (int) ($_POST['booking_id'] ?? 0);
+        $newStatus = trim((string) ($_POST['status'] ?? ''));
+        $note = trim((string) ($_POST['update_note'] ?? ''));
+        $estimatedCost = ($_POST['estimated_cost'] ?? '') !== '' ? max(0.0, round((float) $_POST['estimated_cost'], 2)) : null;
+        $finalCost = ($_POST['final_cost'] ?? '') !== '' ? max(0.0, round((float) $_POST['final_cost'], 2)) : null;
+        $estCompletionRaw = trim((string) ($_POST['estimated_completion'] ?? ''));
+        $estCompletion = null;
+        if ($estCompletionRaw !== '') {
+            $normalizedDt = str_replace('T', ' ', $estCompletionRaw);
+            if (strlen($normalizedDt) === 16) {
+                $normalizedDt .= ':00';
+            }
+            if (strtotime($normalizedDt) !== false) {
+                $estCompletion = date('Y-m-d H:i:s', strtotime($normalizedDt));
+            }
+        }
+
+        if (!in_array($newStatus, BookingWorkflow::STATUSES, true)) {
+            $_SESSION['flash_error'] = "Invalid service status selected.";
+            header("Location: " . BASE_URL . "bookings/manage.php?id=" . $bookingId);
+            exit;
+        }
+
+        $pdo->beginTransaction();
+
+        $stmt = $pdo->prepare("
+            SELECT id, booking_code, customer_id, shop_owner_id, service_type, status
+            FROM service_bookings
+            WHERE id = ? AND shop_owner_id = ?
+            FOR UPDATE
+        ");
+        $stmt->execute([$bookingId, $userId]);
+        $booking = $stmt->fetch();
+
+        if (!$booking) {
+            $pdo->rollBack();
+            $_SESSION['flash_error'] = "Booking not found or permission denied.";
+            header("Location: " . BASE_URL . "bookings/index.php");
+            exit;
+        }
+
+        $progress = BookingWorkflow::progressForStatus($newStatus);
+
+        $upd = $pdo->prepare("
+            UPDATE service_bookings
+            SET status = ?, progress_percent = ?, estimated_cost = ?, final_cost = ?,
+                owner_notes = ?, estimated_completion = ?
+            WHERE id = ? AND shop_owner_id = ?
+        ");
+        $upd->execute([
+            $newStatus,
+            $progress,
+            $estimatedCost,
+            $finalCost,
+            $note !== '' ? $note : null,
+            $estCompletion,
+            $bookingId,
+            $userId,
+        ]);
+
+        $timelineNote = $note !== '' ? $note : "Status updated to {$newStatus} ({$progress}%).";
+        $tStmt = $pdo->prepare("
+            INSERT INTO service_booking_updates (booking_id, updated_by_user_id, status, progress_percent, note)
+            VALUES (?, ?, ?, ?, ?)
+        ");
+        $tStmt->execute([$bookingId, $userId, $newStatus, $progress, $timelineNote]);
+
+        // Notify customer of live progress update
+        $notifTitle = "Service Update: {$newStatus} ({$booking['booking_code']})";
+        $notifMsg = "{$booking['service_type']} is now '{$newStatus}' ({$progress}%)." . ($note !== '' ? " Note: {$note}" : "");
+        $notifStmt = $pdo->prepare("
+            INSERT INTO notifications (user_id, type, title, message, is_read)
+            VALUES (?, 'BOOKING_UPDATE', ?, ?, 0)
+        ");
+        $notifStmt->execute([(int) $booking['customer_id'], $notifTitle, $notifMsg]);
+
+        $logStmt = $pdo->prepare("INSERT INTO audit_logs (user_id, action, table_name, record_id) VALUES (?, ?, 'service_bookings', ?)");
+        $logStmt->execute([$userId, "Updated booking {$booking['booking_code']} to {$newStatus}", $bookingId]);
+
+        $pdo->commit();
+
+        WebSocketHelper::notifyUser((int) $booking['customer_id'], 'BOOKING_UPDATED', [
+            'id'           => $bookingId,
+            'booking_code' => $booking['booking_code'],
+            'status'       => $newStatus,
+            'progress'     => $progress,
+            'title'        => $notifTitle,
+            'message'      => $notifMsg,
+        ]);
+
+        $_SESSION['flash_success'] = "Booking {$booking['booking_code']} updated to {$newStatus} ({$progress}%). Customer notified!";
+        header("Location: " . BASE_URL . "bookings/manage.php?id=" . $bookingId);
+        exit;
+
+    } elseif ($action === 'cancel_booking') {
+        $bookingId = (int) ($_POST['booking_id'] ?? 0);
+        $cancelReason = trim((string) ($_POST['cancel_reason'] ?? ''));
+
+        $pdo->beginTransaction();
+
+        if ($role === 'customer') {
+            $stmt = $pdo->prepare("SELECT * FROM service_bookings WHERE id = ? AND customer_id = ? FOR UPDATE");
+            $stmt->execute([$bookingId, $userId]);
+        } elseif ($role === 'user') {
+            $stmt = $pdo->prepare("SELECT * FROM service_bookings WHERE id = ? AND shop_owner_id = ? FOR UPDATE");
+            $stmt->execute([$bookingId, $userId]);
+        } else {
+            $pdo->rollBack();
+            $_SESSION['flash_error'] = "Permission denied.";
+            header("Location: " . dashboardUrlForRole($role));
+            exit;
+        }
+
+        $booking = $stmt->fetch();
+        if (!$booking) {
+            $pdo->rollBack();
+            $_SESSION['flash_error'] = "Booking not found or permission denied.";
+            header("Location: " . ($role === 'customer' ? BASE_URL . "customer/bookings.php" : BASE_URL . "bookings/index.php"));
+            exit;
+        }
+
+        if ($role === 'customer' && !BookingWorkflow::canCustomerCancel((string) $booking['status'])) {
+            $pdo->rollBack();
+            $_SESSION['flash_error'] = "This booking can no longer be cancelled because service is already in progress.";
+            header("Location: " . BASE_URL . "customer/track.php?id=" . $bookingId);
+            exit;
+        }
+
+        if ($booking['status'] === 'Completed' || $booking['status'] === 'Cancelled') {
+            $pdo->rollBack();
+            $_SESSION['flash_error'] = "This booking is already {$booking['status']}.";
+            header("Location: " . ($role === 'customer' ? BASE_URL . "customer/track.php?id=" . $bookingId : BASE_URL . "bookings/manage.php?id=" . $bookingId));
+            exit;
+        }
+
+        $upd = $pdo->prepare("UPDATE service_bookings SET status = 'Cancelled', progress_percent = 0 WHERE id = ?");
+        $upd->execute([$bookingId]);
+
+        $actorLabel = $role === 'customer' ? 'Customer' : 'Shop Owner';
+        $note = "{$actorLabel} cancelled booking." . ($cancelReason !== '' ? " Reason: {$cancelReason}" : "");
+        $tStmt = $pdo->prepare("
+            INSERT INTO service_booking_updates (booking_id, updated_by_user_id, status, progress_percent, note)
+            VALUES (?, ?, 'Cancelled', 0, ?)
+        ");
+        $tStmt->execute([$bookingId, $userId, $note]);
+
+        // Notify the other party
+        $recipientId = ($role === 'customer') ? (int) $booking['shop_owner_id'] : (int) $booking['customer_id'];
+        $notifTitle = "Booking Cancelled ({$booking['booking_code']})";
+        $notifStmt = $pdo->prepare("INSERT INTO notifications (user_id, type, title, message, is_read) VALUES (?, 'BOOKING_CANCELLED', ?, ?, 0)");
+        $notifStmt->execute([$recipientId, $notifTitle, $note]);
+
+        $logStmt = $pdo->prepare("INSERT INTO audit_logs (user_id, action, table_name, record_id) VALUES (?, ?, 'service_bookings', ?)");
+        $logStmt->execute([$userId, "Cancelled booking {$booking['booking_code']}", $bookingId]);
+
+        $pdo->commit();
+
+        $_SESSION['flash_success'] = "Booking {$booking['booking_code']} has been cancelled.";
+        header("Location: " . ($role === 'customer' ? BASE_URL . "customer/track.php?id=" . $bookingId : BASE_URL . "bookings/manage.php?id=" . $bookingId));
+        exit;
+
+    } elseif ($action === 'create_transaction') {
+        if ($role !== 'user') {
+            $_SESSION['flash_error'] = "Only shop owners can generate customer transactions.";
+            header("Location: " . dashboardUrlForRole($role));
+            exit;
+        }
+
+        $bookingId = (int) ($_POST['booking_id'] ?? 0);
+
+        $pdo->beginTransaction();
+
+        $stmt = $pdo->prepare("
+            SELECT sb.*, c.full_name AS customer_name, c.email AS customer_email, c.phone AS customer_phone
+            FROM service_bookings sb
+            JOIN users c ON sb.customer_id = c.id
+            WHERE sb.id = ? AND sb.shop_owner_id = ?
+            FOR UPDATE
+        ");
+        $stmt->execute([$bookingId, $userId]);
+        $booking = $stmt->fetch();
+
+        if (!$booking) {
+            $pdo->rollBack();
+            $_SESSION['flash_error'] = "Booking not found or permission denied.";
+            header("Location: " . BASE_URL . "bookings/index.php");
+            exit;
+        }
+
+        if (!empty($booking['transaction_id'])) {
+            $pdo->rollBack();
+            header("Location: " . BASE_URL . "transactions/view.php?id=" . (int) $booking['transaction_id']);
+            exit;
+        }
+
+        $billAmount = (float) ($booking['final_cost'] ?? $booking['estimated_cost'] ?? 0);
+        if ($billAmount <= 0.0) {
+            $pdo->rollBack();
+            $_SESSION['flash_error'] = "Set an estimated or final cost greater than ₱0.00 before generating a customer invoice.";
+            header("Location: " . BASE_URL . "bookings/manage.php?id=" . $bookingId);
+            exit;
+        }
+
+        $refNo = TransactionCalculator::generateReferenceNo(date('Ymd'));
+        $contact = !empty($booking['customer_phone']) ? $booking['customer_phone'] : $booking['customer_email'];
+        $desc = sprintf(
+            "%s — %s %s (%s) [Booking %s]",
+            $booking['service_type'],
+            $booking['vehicle_make'],
+            $booking['vehicle_model'],
+            $booking['plate_number'],
+            $booking['booking_code']
+        );
+
+        $txIns = $pdo->prepare("
+            INSERT INTO customer_transactions (
+                user_id, reference_no, customer_name, customer_contact,
+                transaction_type, description, amount, amount_paid,
+                payment_method, payment_status, transaction_date, notes
+            ) VALUES (?, ?, ?, ?, 'Service Billing', ?, ?, 0.00, 'Cash', 'Pending', CURRENT_DATE, ?)
+        ");
+        $txIns->execute([
+            $userId,
+            $refNo,
+            $booking['customer_name'],
+            $contact,
+            $desc,
+            $billAmount,
+            "Generated from service booking {$booking['booking_code']}",
+        ]);
+        $txId = (int) $pdo->lastInsertId();
+
+        $linkStmt = $pdo->prepare("UPDATE service_bookings SET transaction_id = ? WHERE id = ?");
+        $linkStmt->execute([$txId, $bookingId]);
+
+        $logStmt = $pdo->prepare("INSERT INTO audit_logs (user_id, action, table_name, record_id) VALUES (?, ?, 'customer_transactions', ?)");
+        $logStmt->execute([$userId, "Generated invoice {$refNo} from booking {$booking['booking_code']}", $txId]);
+
+        $pdo->commit();
+
+        $_SESSION['flash_success'] = "Customer invoice {$refNo} (₱" . number_format($billAmount, 2) . ") generated from booking {$booking['booking_code']}!";
+        header("Location: " . BASE_URL . "transactions/view.php?id=" . $txId);
+        exit;
+    }
+
+} catch (PDOException $e) {
+    if (isset($pdo) && $pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+    error_log("Booking Action Error: " . $e->getMessage(), 3, __DIR__ . '/../logs/app.log');
+    $_SESSION['flash_error'] = "A database error occurred while processing the booking.";
+    header("Location: " . dashboardUrlForRole($role));
+    exit;
+}
+
+header("Location: " . dashboardUrlForRole($role));
+exit;
