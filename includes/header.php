@@ -8,6 +8,7 @@ requireLogin();
 
 // Generate automatic reminders
 require_once __DIR__ . '/../helpers/notification_helper.php';
+require_once __DIR__ . '/../helpers/websocket_helper.php';
 NotificationHelper::generateReminders($_SESSION['user_id']);
 
 // Fetch unread notifications count
@@ -65,6 +66,7 @@ if (isset($_SESSION['user_id'])) {
             userName: <?php echo json_encode($_SESSION['user_name'] ?? ''); ?>,
             userRole: <?php echo json_encode($_SESSION['role'] ?? 'guest'); ?>,
             csrfToken: <?php echo json_encode($_SESSION['csrf_token'] ?? ''); ?>,
+            wsToken: <?php echo json_encode(isset($_SESSION['user_id'], $_SESSION['role']) ? WebSocketHelper::generateAuthToken((int)$_SESSION['user_id'], (string)$_SESSION['role']) : ''); ?>,
             wsHost: <?php echo json_encode(defined('WS_CLIENT_HOST') ? WS_CLIENT_HOST : 'localhost'); ?>,
             wsPort: <?php echo defined('WS_CLIENT_PORT') ? (int)WS_CLIENT_PORT : 8080; ?>,
             wsFallbackPoll: <?php echo defined('WS_FALLBACK_POLL_MS') ? (int)WS_FALLBACK_POLL_MS : 15000; ?>

@@ -52,9 +52,7 @@ if (isset($_SESSION['user_id'], $_SESSION['role'])) {
 
             <a href="<?php echo BASE_URL; ?>admin/bookings.php" class="list-group-item list-group-item-action bg-transparent text-white border-0 py-3 d-flex align-items-center justify-content-between <?php echo strpos($_SERVER['REQUEST_URI'], 'admin/bookings') !== false ? 'active' : ''; ?>" data-bs-toggle="tooltip" data-bs-placement="right" title="Customer Bookings">
                 <span><i class="bi bi-calendar2-check me-2"></i> <span class="nav-text">Bookings</span></span>
-                <?php if ($sidebarPendingBookings > 0): ?>
-                    <span class="badge bg-warning text-dark rounded-pill nav-text"><?php echo $sidebarPendingBookings; ?></span>
-                <?php endif; ?>
+                <span id="sidebarPendingBookingsBadge" class="badge bg-warning text-dark rounded-pill nav-text <?php echo $sidebarPendingBookings > 0 ? '' : 'd-none'; ?>"><?php echo $sidebarPendingBookings; ?></span>
             </a>
             
             <a href="<?php echo BASE_URL; ?>admin/maintenance.php" class="list-group-item list-group-item-action bg-transparent text-white border-0 py-3 <?php echo strpos($_SERVER['REQUEST_URI'], 'admin/maintenance') !== false ? 'active' : ''; ?>" data-bs-toggle="tooltip" data-bs-placement="right" title="Maintenance">
@@ -107,9 +105,7 @@ if (isset($_SESSION['user_id'], $_SESSION['role'])) {
 
             <a href="<?php echo BASE_URL; ?>bookings/index.php" class="list-group-item list-group-item-action bg-transparent text-white border-0 py-3 d-flex align-items-center justify-content-between <?php echo strpos($_SERVER['REQUEST_URI'], 'bookings') !== false ? 'active' : ''; ?>" data-bs-toggle="tooltip" data-bs-placement="right" title="Customer Bookings">
                 <span><i class="bi bi-calendar2-check me-2"></i> <span class="nav-text">Bookings</span></span>
-                <?php if ($sidebarPendingBookings > 0): ?>
-                    <span class="badge bg-warning text-dark rounded-pill nav-text"><?php echo $sidebarPendingBookings; ?></span>
-                <?php endif; ?>
+                <span id="sidebarPendingBookingsBadge" class="badge bg-warning text-dark rounded-pill nav-text <?php echo $sidebarPendingBookings > 0 ? '' : 'd-none'; ?>"><?php echo $sidebarPendingBookings; ?></span>
             </a>
 
             <a href="<?php echo BASE_URL; ?>transactions/index.php" class="list-group-item list-group-item-action bg-transparent text-white border-0 py-3 <?php echo strpos($_SERVER['REQUEST_URI'], 'transactions') !== false ? 'active' : ''; ?>" data-bs-toggle="tooltip" data-bs-placement="right" title="Customer Transactions">

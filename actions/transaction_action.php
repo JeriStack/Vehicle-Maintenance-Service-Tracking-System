@@ -135,13 +135,21 @@ try {
 
         $pdo->commit();
 
-        WebSocketHelper::notifyUser($userId, 'TRANSACTION_CREATED', [
-            'id'           => $txId,
-            'reference_no' => $referenceNo,
-            'customer'     => $payload['customer_name'],
-            'amount'       => $payload['amount'],
-            'status'       => $status,
-        ]);
+        WebSocketHelper::transactionEvent(
+            $userId,
+            null,
+            "Transaction Recorded ({$referenceNo})",
+            "{$payload['customer_name']} — ₱" . number_format($payload['amount'], 2) . " ({$status})",
+            [
+                'transaction_id' => $txId,
+                'reference_no'   => $referenceNo,
+                'customer'       => $payload['customer_name'],
+                'amount'         => $payload['amount'],
+                'payment_status' => $status,
+                'target_url'     => BASE_URL . 'transactions/view.php?id=' . $txId,
+            ],
+            'INVOICE'
+        );
 
         $_SESSION['flash_success'] = "Customer transaction {$referenceNo} recorded successfully!";
         header("Location: " . BASE_URL . "transactions/view.php?id=" . $txId);
@@ -358,22 +366,30 @@ try {
 
         $pdo->commit();
 
-        if ($linkedBooking) {
-            WebSocketHelper::notifyUser((int) $linkedBooking['customer_id'], 'PAYMENT_RECEIVED', [
-                'booking_id'   => (int) $linkedBooking['id'],
-                'booking_code' => $linkedBooking['booking_code'],
-                'reference_no' => $tx['reference_no'],
-                'paid_amount'  => $recordedAmount,
-                'status'       => $newStatus,
-            ]);
-        }
-
-        WebSocketHelper::notifyUser($userId, 'TRANSACTION_PAYMENT_RECORDED', [
-            'id'           => $txId,
-            'reference_no' => $tx['reference_no'],
-            'paid_amount'  => $recordedAmount,
-            'status'       => $newStatus,
-        ]);
+        $payTitle = "Payment Confirmed ({$tx['reference_no']})";
+        $paySummary = "Payment of ₱" . number_format($recordedAmount, 2) . " via {$paymentMethod} recorded (Status: {$newStatus}).";
+        WebSocketHelper::transactionEvent(
+            $userId,
+            $linkedBooking ? (int) $linkedBooking['customer_id'] : null,
+            $payTitle,
+            $paySummary,
+            [
+                'transaction_id'   => $txId,
+                'booking_id'       => $linkedBooking ? (int) $linkedBooking['id'] : 0,
+                'booking_code'     => $linkedBooking ? $linkedBooking['booking_code'] : '',
+                'reference_no'     => $tx['reference_no'],
+                'paid_amount'      => $recordedAmount,
+                'payment_status'   => $newStatus,
+                'status'           => $linkedBooking ? $linkedBooking['status'] : '',
+                'progress_percent' => $linkedBooking ? (int) $linkedBooking['progress_percent'] : 0,
+                'note'             => $paySummary,
+                'requires_refresh' => true,
+                'target_url'       => $linkedBooking
+                    ? BASE_URL . 'customer/track.php?id=' . (int) $linkedBooking['id']
+                    : BASE_URL . 'transactions/view.php?id=' . $txId,
+            ],
+            'PAYMENT'
+        );
 
         $_SESSION['flash_success'] = "Payment of ₱" . number_format($recordedAmount, 2) . " recorded! Status is now {$newStatus}.";
         header("Location: " . BASE_URL . "transactions/view.php?id=" . $txId);

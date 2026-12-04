@@ -113,11 +113,11 @@ $isActiveBooking = BookingWorkflow::canCustomerMessage($booking['status']);
 </div>
 
 <!-- Visual Step Progress Tracker -->
-<div class="card shadow-sm border-0 mb-4">
+<div class="card shadow-sm border-0 mb-4" data-vms-track-booking-id="<?php echo (int) $booking['id']; ?>">
     <div class="card-body p-4">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <div class="d-flex align-items-center gap-2">
-                <span class="badge <?php echo $badgeClass; ?> rounded-pill px-3 py-2 fs-6">
+                <span id="trackStatusBadge" class="badge <?php echo $badgeClass; ?> rounded-pill px-3 py-2 fs-6">
                     <i class="bi <?php echo BookingWorkflow::stageIcon($booking['status']); ?> me-1"></i>
                     <?php echo htmlspecialchars($booking['status']); ?>
                 </span>
@@ -127,11 +127,11 @@ $isActiveBooking = BookingWorkflow::canCustomerMessage($booking['status']);
                     </span>
                 <?php endif; ?>
             </div>
-            <div class="fw-bold text-primary fs-4"><?php echo (int) $booking['progress_percent']; ?>%</div>
+            <div id="trackProgressPercent" class="fw-bold text-primary fs-4"><?php echo (int) $booking['progress_percent']; ?>%</div>
         </div>
 
         <div class="progress mb-4" style="height: 14px;">
-            <div class="progress-bar <?php echo $booking['status'] === 'Cancelled' ? 'bg-danger' : ($booking['status'] === 'Completed' ? 'bg-success' : 'progress-bar-striped progress-bar-animated bg-primary'); ?>"
+            <div id="trackProgressBar" class="progress-bar <?php echo $booking['status'] === 'Cancelled' ? 'bg-danger' : ($booking['status'] === 'Completed' ? 'bg-success' : 'progress-bar-striped progress-bar-animated bg-primary'); ?>"
                  role="progressbar"
                  style="width: <?php echo (int) $booking['progress_percent']; ?>%;"
                  aria-valuenow="<?php echo (int) $booking['progress_percent']; ?>"
@@ -144,18 +144,20 @@ $isActiveBooking = BookingWorkflow::canCustomerMessage($booking['status']);
                 <i class="bi bi-x-circle-fill me-2"></i> This service booking has been cancelled.
             </div>
         <?php else: ?>
-            <div class="row g-2 text-center">
+            <div class="row g-2 text-center" id="trackStepper">
                 <?php foreach ($stages as $idx => $stageName): ?>
                     <?php
                         $isDone = $currentIdx >= $idx;
                         $isCurrent = $currentIdx === $idx;
                     ?>
                     <div class="col-6 col-md">
-                        <div class="p-2 rounded border <?php echo $isCurrent ? 'border-primary bg-light fw-bold' : ($isDone ? 'border-success' : ''); ?>">
-                            <div class="fs-5 <?php echo $isCurrent ? 'text-primary' : ($isDone ? 'text-success' : 'text-muted opacity-50'); ?>">
+                        <div class="p-2 rounded border <?php echo $isCurrent ? 'border-primary bg-light fw-bold' : ($isDone ? 'border-success' : ''); ?>"
+                             data-vms-stage-index="<?php echo $idx; ?>"
+                             data-vms-stage-name="<?php echo htmlspecialchars($stageName); ?>">
+                            <div class="fs-5 vms-stage-icon <?php echo $isCurrent ? 'text-primary' : ($isDone ? 'text-success' : 'text-muted opacity-50'); ?>">
                                 <i class="bi <?php echo $isDone && !$isCurrent ? 'bi-check-circle-fill' : BookingWorkflow::stageIcon($stageName); ?>"></i>
                             </div>
-                            <div class="small <?php echo $isDone ? 'text-dark' : 'text-muted'; ?>" style="font-size: 0.78rem;">
+                            <div class="small vms-stage-label <?php echo $isDone ? 'text-dark' : 'text-muted'; ?>" style="font-size: 0.78rem;">
                                 <?php echo htmlspecialchars($stageName); ?>
                             </div>
                         </div>
@@ -177,7 +179,7 @@ $isActiveBooking = BookingWorkflow::canCustomerMessage($booking['status']);
                 <?php if (empty($updates)): ?>
                     <p class="text-muted mb-0">No status updates logged yet.</p>
                 <?php else: ?>
-                    <div class="list-group list-group-flush">
+                    <div class="list-group list-group-flush" id="trackTimelineList">
                         <?php foreach ($updates as $u): ?>
                             <div class="list-group-item px-0 py-3">
                                 <div class="d-flex justify-content-between align-items-start mb-1">
@@ -261,11 +263,11 @@ $isActiveBooking = BookingWorkflow::canCustomerMessage($booking['status']);
                     </li>
                     <li class="list-group-item px-0 d-flex justify-content-between">
                         <span class="text-muted">Estimated Cost</span>
-                        <span><?php echo $booking['estimated_cost'] !== null ? '₱' . number_format((float) $booking['estimated_cost'], 2) : 'Pending quote'; ?></span>
+                        <span id="trackEstCost"><?php echo $booking['estimated_cost'] !== null ? '₱' . number_format((float) $booking['estimated_cost'], 2) : 'Pending quote'; ?></span>
                     </li>
                     <li class="list-group-item px-0 d-flex justify-content-between border-bottom-0">
                         <span class="text-muted">Final Cost</span>
-                        <strong class="text-success"><?php echo $booking['final_cost'] !== null ? '₱' . number_format((float) $booking['final_cost'], 2) : '—'; ?></strong>
+                        <strong id="trackFinalCost" class="text-success"><?php echo $booking['final_cost'] !== null ? '₱' . number_format((float) $booking['final_cost'], 2) : '—'; ?></strong>
                     </li>
                 </ul>
 

@@ -138,12 +138,15 @@ try {
 
         $pdo->commit();
 
-        WebSocketHelper::notifyUser($shopOwnerId, 'BOOKING_CREATED', [
-            'id'           => $bookingId,
-            'booking_code' => $bookingCode,
-            'title'        => $notifTitle,
-            'message'      => $notifMsg,
-        ]);
+        WebSocketHelper::bookingEvent($shopOwnerId, $notifTitle, $notifMsg, [
+            'booking_id'       => $bookingId,
+            'booking_code'     => $bookingCode,
+            'status'           => 'Pending',
+            'progress_percent' => $initialProgress,
+            'note'             => "Advance service booking submitted by {$customerName}.",
+            'updated_by_name'  => $customerName,
+            'target_url'       => BASE_URL . 'bookings/manage.php?id=' . $bookingId,
+        ], 'BOOKING');
 
         $_SESSION['flash_success'] = "Booking {$bookingCode} submitted! You can track live progress below.";
         header("Location: " . BASE_URL . "customer/track.php?id=" . $bookingId);
@@ -245,14 +248,18 @@ try {
 
         $pdo->commit();
 
-        WebSocketHelper::notifyUser((int) $booking['customer_id'], 'BOOKING_UPDATED', [
-            'id'           => $bookingId,
-            'booking_code' => $booking['booking_code'],
-            'status'       => $newStatus,
-            'progress'     => $progress,
-            'title'        => $notifTitle,
-            'message'      => $notifMsg,
-        ]);
+        WebSocketHelper::bookingEvent((int) $booking['customer_id'], $notifTitle, $notifMsg, [
+            'booking_id'           => $bookingId,
+            'booking_code'         => $booking['booking_code'],
+            'status'               => $newStatus,
+            'progress_percent'     => $progress,
+            'estimated_cost'       => $estimatedCost,
+            'final_cost'           => $finalCost,
+            'estimated_completion' => $estCompletion,
+            'note'                 => $timelineNote,
+            'updated_by_name'      => (string) ($_SESSION['user_name'] ?? 'Shop Owner'),
+            'target_url'           => BASE_URL . 'customer/track.php?id=' . $bookingId,
+        ], 'BOOKING_UPDATE');
 
         $_SESSION['flash_success'] = "Booking {$booking['booking_code']} updated to {$newStatus} ({$progress}%). Customer notified!";
         header("Location: " . BASE_URL . "bookings/manage.php?id=" . $bookingId);
@@ -320,6 +327,17 @@ try {
         $logStmt->execute([$userId, "Cancelled booking {$booking['booking_code']}", $bookingId]);
 
         $pdo->commit();
+
+        WebSocketHelper::bookingEvent($recipientId, $notifTitle, $note, [
+            'booking_id'       => $bookingId,
+            'booking_code'     => $booking['booking_code'],
+            'status'           => 'Cancelled',
+            'progress_percent' => 0,
+            'note'             => $note,
+            'updated_by_name'  => (string) ($_SESSION['user_name'] ?? $actorLabel),
+            'requires_refresh' => true,
+            'target_url'       => ($role === 'customer' ? BASE_URL . 'bookings/manage.php?id=' : BASE_URL . 'customer/track.php?id=') . $bookingId,
+        ], 'BOOKING_CANCELLED');
 
         $_SESSION['flash_success'] = "Booking {$booking['booking_code']} has been cancelled.";
         header("Location: " . ($role === 'customer' ? BASE_URL . "customer/track.php?id=" . $bookingId : BASE_URL . "bookings/manage.php?id=" . $bookingId));
@@ -419,14 +437,19 @@ try {
 
         $pdo->commit();
 
-        WebSocketHelper::notifyUser((int) $booking['customer_id'], 'INVOICE_GENERATED', [
-            'booking_id'   => $bookingId,
-            'booking_code' => $booking['booking_code'],
-            'reference_no' => $refNo,
-            'amount'       => $billAmount,
-            'title'        => $notifTitle,
-            'message'      => $notifMsg,
-        ]);
+        WebSocketHelper::transactionEvent($userId, (int) $booking['customer_id'], $notifTitle, $notifMsg, [
+            'transaction_id'   => $txId,
+            'booking_id'       => $bookingId,
+            'booking_code'     => $booking['booking_code'],
+            'reference_no'     => $refNo,
+            'amount'           => $billAmount,
+            'status'           => $booking['status'],
+            'progress_percent' => (int) $booking['progress_percent'],
+            'note'             => $invoiceNote,
+            'updated_by_name'  => (string) ($_SESSION['user_name'] ?? 'Shop Owner'),
+            'requires_refresh' => true,
+            'target_url'       => BASE_URL . 'customer/track.php?id=' . $bookingId,
+        ], 'INVOICE');
 
         $_SESSION['flash_success'] = "Customer invoice {$refNo} (₱" . number_format($billAmount, 2) . ") generated and customer notified!";
         header("Location: " . BASE_URL . "transactions/view.php?id=" . $txId);
@@ -493,14 +516,15 @@ try {
 
         $pdo->commit();
 
-        WebSocketHelper::notifyUser((int) $booking['customer_id'], 'BOOKING_UPDATED', [
-            'id'           => $bookingId,
-            'booking_code' => $booking['booking_code'],
-            'status'       => $nextStage,
-            'progress'     => $progress,
-            'title'        => $notifTitle,
-            'message'      => $notifMsg,
-        ]);
+        WebSocketHelper::bookingEvent((int) $booking['customer_id'], $notifTitle, $notifMsg, [
+            'booking_id'       => $bookingId,
+            'booking_code'     => $booking['booking_code'],
+            'status'           => $nextStage,
+            'progress_percent' => $progress,
+            'note'             => $note,
+            'updated_by_name'  => (string) ($_SESSION['user_name'] ?? 'Shop Owner'),
+            'target_url'       => BASE_URL . 'customer/track.php?id=' . $bookingId,
+        ], 'BOOKING_UPDATE');
 
         $_SESSION['flash_success'] = "Booking {$booking['booking_code']} advanced to {$nextStage} ({$progress}%). Customer notified!";
         header("Location: " . ($returnTo === 'index' ? BASE_URL . "bookings/index.php" : BASE_URL . "bookings/manage.php?id=" . $bookingId));
@@ -565,12 +589,16 @@ try {
 
         $pdo->commit();
 
-        WebSocketHelper::notifyUser((int) $booking['shop_owner_id'], 'BOOKING_UPDATED', [
-            'id'           => $bookingId,
-            'booking_code' => $booking['booking_code'],
-            'title'        => $notifTitle,
-            'message'      => $note,
-        ]);
+        WebSocketHelper::bookingEvent((int) $booking['shop_owner_id'], $notifTitle, $note, [
+            'booking_id'       => $bookingId,
+            'booking_code'     => $booking['booking_code'],
+            'status'           => $booking['status'],
+            'progress_percent' => (int) $booking['progress_percent'],
+            'note'             => $note,
+            'updated_by_name'  => (string) ($_SESSION['user_name'] ?? 'Customer'),
+            'requires_refresh' => true,
+            'target_url'       => BASE_URL . 'bookings/manage.php?id=' . $bookingId,
+        ], 'BOOKING_UPDATE');
 
         $_SESSION['flash_success'] = "Appointment rescheduled to " . date('M d, Y', strtotime($newDate)) . " at {$slotLabel}.";
         header("Location: " . BASE_URL . "customer/track.php?id=" . $bookingId);
@@ -627,12 +655,15 @@ try {
 
         $pdo->commit();
 
-        WebSocketHelper::notifyUser((int) $booking['shop_owner_id'], 'BOOKING_UPDATED', [
-            'id'           => $bookingId,
-            'booking_code' => $booking['booking_code'],
-            'title'        => $notifTitle,
-            'message'      => $notifMsg,
-        ]);
+        WebSocketHelper::bookingEvent((int) $booking['shop_owner_id'], $notifTitle, $notifMsg, [
+            'booking_id'       => $bookingId,
+            'booking_code'     => $booking['booking_code'],
+            'status'           => $booking['status'],
+            'progress_percent' => (int) $booking['progress_percent'],
+            'note'             => $timelineNote,
+            'updated_by_name'  => $customerName,
+            'target_url'       => BASE_URL . 'bookings/manage.php?id=' . $bookingId,
+        ], 'BOOKING_UPDATE');
 
         $_SESSION['flash_success'] = "Your message has been sent to the shop.";
         header("Location: " . BASE_URL . "customer/track.php?id=" . $bookingId);
@@ -707,6 +738,25 @@ try {
 
         $pdo->commit();
 
+        WebSocketHelper::bookingEvent((int) $booking['customer_id'], "Shop Reassigned ({$booking['booking_code']})", $note, [
+            'booking_id'       => $bookingId,
+            'booking_code'     => $booking['booking_code'],
+            'status'           => $booking['status'],
+            'progress_percent' => (int) $booking['progress_percent'],
+            'note'             => $note,
+            'requires_refresh' => true,
+            'target_url'       => BASE_URL . 'customer/track.php?id=' . $bookingId,
+        ], 'BOOKING_UPDATE', false);
+
+        WebSocketHelper::bookingEvent($newShopOwnerId, "Booking Assigned ({$booking['booking_code']})", "Administrator assigned {$booking['service_type']} ({$booking['plate_number']}) to your shop.", [
+            'booking_id'       => $bookingId,
+            'booking_code'     => $booking['booking_code'],
+            'status'           => $booking['status'],
+            'progress_percent' => (int) $booking['progress_percent'],
+            'requires_refresh' => true,
+            'target_url'       => BASE_URL . 'bookings/manage.php?id=' . $bookingId,
+        ], 'BOOKING', true);
+
         $_SESSION['flash_success'] = "Booking {$booking['booking_code']} reassigned to {$newOwner['full_name']}.";
         header("Location: " . BASE_URL . "admin/bookings.php");
         exit;
@@ -758,6 +808,26 @@ try {
         $logStmt->execute([$userId, "Admin cancelled booking {$booking['booking_code']}", $bookingId]);
 
         $pdo->commit();
+
+        WebSocketHelper::bookingEvent((int) $booking['customer_id'], "Booking Cancelled ({$booking['booking_code']})", $note, [
+            'booking_id'       => $bookingId,
+            'booking_code'     => $booking['booking_code'],
+            'status'           => 'Cancelled',
+            'progress_percent' => 0,
+            'note'             => $note,
+            'requires_refresh' => true,
+            'target_url'       => BASE_URL . 'customer/track.php?id=' . $bookingId,
+        ], 'BOOKING_CANCELLED', false);
+
+        WebSocketHelper::bookingEvent((int) $booking['shop_owner_id'], "Booking Cancelled ({$booking['booking_code']})", $note, [
+            'booking_id'       => $bookingId,
+            'booking_code'     => $booking['booking_code'],
+            'status'           => 'Cancelled',
+            'progress_percent' => 0,
+            'note'             => $note,
+            'requires_refresh' => true,
+            'target_url'       => BASE_URL . 'bookings/manage.php?id=' . $bookingId,
+        ], 'BOOKING_CANCELLED', true);
 
         $_SESSION['flash_success'] = "Booking {$booking['booking_code']} cancelled by administrator.";
         header("Location: " . BASE_URL . "admin/bookings.php");

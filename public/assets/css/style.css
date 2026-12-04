@@ -664,4 +664,50 @@ body:not(.auth-page).bg-light {
     color: var(--vms-muted);
 }
 
+/* Real-Time WebSocket Connection Pill */
+.vms-ws-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.25rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    background-color: var(--vms-surface-subtle, #f1f5f9);
+    color: var(--vms-text, #1e293b);
+    border: 1px solid var(--vms-border, #e2e8f0);
+    user-select: none;
+}
+
+.vms-ws-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+}
+
+.vms-ws-dot-live {
+    background-color: #10b981;
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65);
+    animation: vmsWsPulse 2s infinite;
+}
+
+.vms-ws-dot-sync {
+    background-color: #f59e0b;
+}
+
+@keyframes vmsWsPulse {
+    0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65); }
+    70% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .vms-ws-dot-live {
+        animation: none;
+    }
+}
+
+
 

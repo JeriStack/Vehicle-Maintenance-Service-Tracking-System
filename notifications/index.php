@@ -47,7 +47,7 @@ try {
                 <p class="text-muted">You're all caught up!</p>
             </div>
         <?php else: ?>
-            <div class="list-group list-group-flush">
+            <div class="list-group list-group-flush" id="notificationsPageList">
                 <?php foreach ($notifications as $n): ?>
                     <div class="list-group-item p-4 <?php echo $n['is_read'] ? 'bg-white' : 'bg-light'; ?>">
                         <div class="d-flex w-100 justify-content-between align-items-start">
