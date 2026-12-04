@@ -118,6 +118,9 @@ function checkRememberMe() {
 
 function requireLogin() {
     if (!isLoggedIn()) {
+        if (ob_get_level() > 0) {
+            ob_end_clean();
+        }
         $_SESSION['flash_error'] = "Please log in to access this page.";
         header("Location: " . BASE_URL . "auth/login.php");
         exit;
@@ -136,6 +139,9 @@ function dashboardUrlForRole(?string $role): string {
 
 function requireGuest() {
     if (isLoggedIn()) {
+        if (ob_get_level() > 0) {
+            ob_end_clean();
+        }
         header("Location: " . dashboardUrlForRole(currentUserRole()));
         exit;
     }
@@ -164,9 +170,11 @@ function isCustomer() {
 function requireAdmin() {
     requireLogin();
     if (!isAdmin()) {
-        header("HTTP/1.1 403 Forbidden");
+        if (ob_get_level() > 0) {
+            ob_end_clean();
+        }
         $_SESSION['flash_error'] = "Access denied. Administrator privileges required.";
-        header("Location: " . dashboardUrlForRole(currentUserRole()));
+        header("Location: " . dashboardUrlForRole(currentUserRole()), true, 302);
         exit;
     }
 }
@@ -174,9 +182,11 @@ function requireAdmin() {
 function requireUser() {
     requireLogin();
     if (!isUser()) {
-        header("HTTP/1.1 403 Forbidden");
+        if (ob_get_level() > 0) {
+            ob_end_clean();
+        }
         $_SESSION['flash_error'] = "Access denied. Shop / Vehicle Owner privileges required.";
-        header("Location: " . dashboardUrlForRole(currentUserRole()));
+        header("Location: " . dashboardUrlForRole(currentUserRole()), true, 302);
         exit;
     }
 }
@@ -184,9 +194,11 @@ function requireUser() {
 function requireCustomer() {
     requireLogin();
     if (!isCustomer()) {
-        header("HTTP/1.1 403 Forbidden");
+        if (ob_get_level() > 0) {
+            ob_end_clean();
+        }
         $_SESSION['flash_error'] = "Access denied. Customer account required.";
-        header("Location: " . dashboardUrlForRole(currentUserRole()));
+        header("Location: " . dashboardUrlForRole(currentUserRole()), true, 302);
         exit;
     }
 }

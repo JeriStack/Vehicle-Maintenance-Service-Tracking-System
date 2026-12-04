@@ -87,6 +87,20 @@ class MailHelper {
     }
 
     /**
+     * Check whether optional notification emails are enabled for a given user (defaults to true).
+     */
+    public static function isEmailEnabledForUser(PDO $pdo, int $userId): bool {
+        try {
+            $stmt = $pdo->prepare("SELECT email_notifications FROM notification_settings WHERE user_id = ? LIMIT 1");
+            $stmt->execute([$userId]);
+            $val = $stmt->fetchColumn();
+            return $val === false ? true : ((int) $val === 1);
+        } catch (\Throwable) {
+            return true;
+        }
+    }
+
+    /**
      * Check whether the configured SMTP server (e.g., Mailpit on 127.0.0.1:1025) is reachable.
      *
      * @return array{reachable: bool, host: string, port: int, banner: string}

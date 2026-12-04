@@ -2,6 +2,7 @@
 // reports/costs.php
 $pageTitle = 'Cost Report';
 require_once __DIR__ . '/../includes/header.php';
+requireUser();
 
 $userId = $_SESSION['user_id'];
 $yearFilter = isset($_GET['year']) ? (int)$_GET['year'] : date('Y');

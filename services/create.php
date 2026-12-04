@@ -2,11 +2,9 @@
 // services/create.php
 $pageTitle = 'Add Service Record';
 require_once __DIR__ . '/../includes/header.php';
+requireUser();
 
-// CSRF token
-if (empty($_SESSION['csrf_token'])) {
-    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-}
+use VMS\Core\Csrf;
 
 $userId = $_SESSION['user_id'];
 $preSelectedVehicle = isset($_GET['vehicle_id']) && is_numeric($_GET['vehicle_id']) ? (int)$_GET['vehicle_id'] : null;
@@ -48,7 +46,7 @@ try {
 <div class="card shadow-sm border-0 mb-5">
     <div class="card-body p-4">
         <form action="<?php echo BASE_URL; ?>actions/service_action.php" method="POST">
-            <input type="hidden" name="csrf_token" value="<?php echo $_SESSION['csrf_token']; ?>">
+            <?php echo Csrf::field(); ?>
             <input type="hidden" name="action" value="create">
             
             <h5 class="mb-3 text-primary border-bottom pb-2">Core Service Information</h5>

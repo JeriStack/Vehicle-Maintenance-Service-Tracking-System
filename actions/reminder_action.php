@@ -1,4 +1,6 @@
 <?php
 // actions/reminder_action.php
-header("Location: " . dirname(dirname($_SERVER['PHP_SELF'])) . "/actions/notification_action.php?" . $_SERVER['QUERY_STRING']);
+require_once __DIR__ . '/../config/app.php';
+$qs = !empty($_SERVER['QUERY_STRING']) ? '?' . $_SERVER['QUERY_STRING'] : '';
+header("Location: " . BASE_URL . "actions/notification_action.php" . $qs);
 exit;

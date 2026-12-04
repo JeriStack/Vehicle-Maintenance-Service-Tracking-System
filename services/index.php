@@ -2,6 +2,7 @@
 // services/index.php
 $pageTitle = 'Service Records';
 require_once __DIR__ . '/../includes/header.php';
+requireUser();
 
 try {
     $pdo = Database::getInstance();

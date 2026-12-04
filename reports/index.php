@@ -2,6 +2,7 @@
 // reports/index.php
 $pageTitle = 'Reports';
 require_once __DIR__ . '/../includes/header.php';
+requireUser();
 ?>
 
 <div class="d-flex justify-content-between align-items-center mb-4">

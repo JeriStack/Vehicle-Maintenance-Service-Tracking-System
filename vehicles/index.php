@@ -2,6 +2,7 @@
 // vehicles/index.php
 $pageTitle = 'Vehicles';
 require_once __DIR__ . '/../includes/header.php';
+requireUser();
 
 try {
     $pdo = Database::getInstance();

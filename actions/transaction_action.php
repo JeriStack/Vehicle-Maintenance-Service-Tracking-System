@@ -397,7 +397,7 @@ try {
                 $cStmt = $pdo->prepare("SELECT email, full_name FROM users WHERE id = ? LIMIT 1");
                 $cStmt->execute([(int) $linkedBooking['customer_id']]);
                 $cRow = $cStmt->fetch();
-                if ($cRow && !empty($cRow['email'])) {
+                if ($cRow && !empty($cRow['email']) && MailHelper::isEmailEnabledForUser($pdo, (int) $linkedBooking['customer_id'])) {
                     MailHelper::sendInvoiceOrPaymentReceipt($cRow['email'], $cRow['full_name'], [
                         'reference_no'   => $tx['reference_no'],
                         'amount'         => $totalAmount,

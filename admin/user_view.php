@@ -356,6 +356,7 @@ try {
                     <?php echo \VMS\Core\Csrf::field(); ?>
                     <input type="hidden" name="user_id" value="<?php echo $user['id']; ?>">
                     <input type="hidden" name="action" value="toggle_status">
+                    <input type="hidden" name="new_status" value="<?php echo ($user['status'] ?? 'active') === 'active' ? 'inactive' : 'active'; ?>">
 
                     <?php if ($user['id'] === currentUserId()): ?>
                         <div class="alert alert-warning mb-0">

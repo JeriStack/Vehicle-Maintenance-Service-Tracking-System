@@ -2,6 +2,7 @@
 // maintenance/overdue.php
 $pageTitle = 'Overdue Maintenance';
 require_once __DIR__ . '/../includes/header.php';
+requireUser();
 
 $userId = $_SESSION['user_id'];
 

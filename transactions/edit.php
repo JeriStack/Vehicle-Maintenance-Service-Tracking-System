@@ -2,6 +2,7 @@
 // transactions/edit.php
 $pageTitle = 'Edit Customer Transaction';
 require_once __DIR__ . '/../includes/header.php';
+requireUser();
 
 use VMS\Core\Csrf;
 use VMS\Services\TransactionCalculator;

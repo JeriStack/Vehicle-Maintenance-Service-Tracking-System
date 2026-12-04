@@ -2,6 +2,7 @@
 // services/view.php
 $pageTitle = 'View Service Record';
 require_once __DIR__ . '/../includes/header.php';
+requireUser();
 
 if (!isset($_GET['id']) || !is_numeric($_GET['id'])) {
     $_SESSION['flash_error'] = "Invalid service record ID.";

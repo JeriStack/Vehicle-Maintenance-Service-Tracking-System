@@ -2,6 +2,7 @@
 // maintenance/upcoming.php
 $pageTitle = 'Upcoming Maintenance';
 require_once __DIR__ . '/../includes/header.php';
+requireUser();
 
 $userId = $_SESSION['user_id'];
 

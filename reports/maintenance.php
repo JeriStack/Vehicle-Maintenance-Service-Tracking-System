@@ -2,6 +2,7 @@
 // reports/maintenance.php
 $pageTitle = 'Maintenance Summary';
 require_once __DIR__ . '/../includes/header.php';
+requireUser();
 
 $userId = $_SESSION['user_id'];
 

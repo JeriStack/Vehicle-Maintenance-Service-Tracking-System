@@ -2,6 +2,7 @@
 // transactions/create.php
 $pageTitle = 'New Customer Transaction';
 require_once __DIR__ . '/../includes/header.php';
+requireUser();
 
 use VMS\Core\Csrf;
 use VMS\Services\TransactionCalculator;

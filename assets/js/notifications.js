@@ -206,9 +206,10 @@
     }
 
     /**
-     * Show a floating Bootstrap 5 toast alert.
+     * Show a floating Bootstrap 5 toast alert (respects user's Push Notifications setting).
      */
     function showNotificationToast(notification) {
+        if (config.pushEnabled === false) return;
         const container = document.getElementById('vms-toast-container');
         if (!container) return;
 

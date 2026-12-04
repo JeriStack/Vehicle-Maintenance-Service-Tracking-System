@@ -2,6 +2,7 @@
 // reports/yearly.php
 $pageTitle = 'Yearly Summary Report';
 require_once __DIR__ . '/../includes/header.php';
+requireUser();
 
 $userId = $_SESSION['user_id'];
 

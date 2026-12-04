@@ -2,6 +2,7 @@
 // reports/service_history.php
 $pageTitle = 'Service History Report';
 require_once __DIR__ . '/../includes/header.php';
+requireUser();
 
 $userId = $_SESSION['user_id'];
 

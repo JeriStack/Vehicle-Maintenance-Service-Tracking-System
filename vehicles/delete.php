@@ -2,6 +2,9 @@
 // vehicles/delete.php
 $pageTitle = 'Delete Vehicle';
 require_once __DIR__ . '/../includes/header.php';
+requireUser();
+
+use VMS\Core\Csrf;
 
 if (!isset($_GET['id']) || !is_numeric($_GET['id'])) {
     $_SESSION['flash_error'] = "Invalid vehicle ID.";
@@ -30,10 +33,6 @@ try {
     exit;
 }
 
-// CSRF token
-if (empty($_SESSION['csrf_token'])) {
-    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-}
 ?>
 
 <div class="row justify-content-center mt-5">
@@ -53,7 +52,7 @@ if (empty($_SESSION['csrf_token'])) {
                 </div>
                 
                 <form action="<?php echo BASE_URL; ?>actions/vehicle_action.php" method="POST" class="mt-4">
-                    <input type="hidden" name="csrf_token" value="<?php echo $_SESSION['csrf_token']; ?>">
+                    <?php echo Csrf::field(); ?>
                     <input type="hidden" name="action" value="delete">
                     <input type="hidden" name="vehicle_id" value="<?php echo $vehicle['id']; ?>">
                     

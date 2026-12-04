@@ -3,7 +3,7 @@
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../includes/auth.php';
 
-requireLogin();
+requireUser();
 
 /**
  * Neutralize spreadsheet formula injection (=, +, -, @, tab, CR) on string cells.

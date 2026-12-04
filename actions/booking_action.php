@@ -162,10 +162,10 @@ try {
                 'plate_number'   => $payload['plate_number'],
                 'schedule_label' => date('M d, Y', strtotime($payload['preferred_date'])) . ' at ' . (BookingWorkflow::TIME_SLOTS[$payload['preferred_time']] ?? $payload['preferred_time']),
             ];
-            if ($custRow && !empty($custRow['email'])) {
+            if ($custRow && !empty($custRow['email']) && MailHelper::isEmailEnabledForUser($pdo, $userId)) {
                 MailHelper::sendBookingConfirmation($custRow['email'], $custRow['full_name'], $bookingMailData, BASE_URL . 'customer/track.php?id=' . $bookingId, false);
             }
-            if (!empty($shopOwner['email'])) {
+            if (!empty($shopOwner['email']) && MailHelper::isEmailEnabledForUser($pdo, $shopOwnerId)) {
                 MailHelper::sendBookingConfirmation($shopOwner['email'], $shopOwner['full_name'], $bookingMailData, BASE_URL . 'bookings/manage.php?id=' . $bookingId, true);
             }
         } catch (\Throwable) {}
@@ -289,7 +289,7 @@ try {
                 $cStmt = $pdo->prepare("SELECT email, full_name FROM users WHERE id = ? LIMIT 1");
                 $cStmt->execute([(int) $booking['customer_id']]);
                 $cRow = $cStmt->fetch();
-                if ($cRow && !empty($cRow['email'])) {
+                if ($cRow && !empty($cRow['email']) && MailHelper::isEmailEnabledForUser($pdo, (int) $booking['customer_id'])) {
                     MailHelper::sendBookingStatusUpdate($cRow['email'], $cRow['full_name'], [
                         'booking_code'     => $booking['booking_code'],
                         'service_type'     => $booking['service_type'],
@@ -490,7 +490,7 @@ try {
             'target_url'       => BASE_URL . 'customer/track.php?id=' . $bookingId,
         ], 'INVOICE');
 
-        if (!empty($booking['customer_email'])) {
+        if (!empty($booking['customer_email']) && MailHelper::isEmailEnabledForUser($pdo, (int) $booking['customer_id'])) {
             try {
                 MailHelper::sendInvoiceOrPaymentReceipt($booking['customer_email'], $booking['customer_name'], [
                     'reference_no'   => $refNo,
@@ -583,7 +583,7 @@ try {
                 $cStmt = $pdo->prepare("SELECT email, full_name FROM users WHERE id = ? LIMIT 1");
                 $cStmt->execute([(int) $booking['customer_id']]);
                 $cRow = $cStmt->fetch();
-                if ($cRow && !empty($cRow['email'])) {
+                if ($cRow && !empty($cRow['email']) && MailHelper::isEmailEnabledForUser($pdo, (int) $booking['customer_id'])) {
                     MailHelper::sendBookingStatusUpdate($cRow['email'], $cRow['full_name'], [
                         'booking_code'     => $booking['booking_code'],
                         'service_type'     => $booking['service_type'],
