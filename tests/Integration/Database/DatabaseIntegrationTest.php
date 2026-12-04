@@ -525,4 +525,28 @@ class DatabaseIntegrationTest extends TestCase
         $remainingUpdates = (int) self::$testDb->query("SELECT COUNT(*) FROM service_booking_updates WHERE booking_id = {$bookingId}")->fetchColumn();
         $this->assertSame(0, $remainingUpdates, "Deleting booking must cascade delete progress updates");
     }
+
+    /**
+     * 15. Test Remember Me Token Issue, Rolling Rotation, and Replay/Theft Revocation
+     */
+    public function testRememberMeIssueVerifyRotateAndTheftRevocation(): void
+    {
+        $userId = (int) self::$testDb->query("SELECT id FROM users WHERE status = 'active' LIMIT 1")->fetchColumn();
+        $this->assertTrue($userId > 0, "An active user should exist");
+
+        // 1. Issue token
+        $issued = \VMS\Security\RememberMeService::issueToken(self::$testDb, $userId, 3600);
+        $this->assertSame(1, \VMS\Security\RememberMeService::countActiveTokensForUser(self::$testDb, $userId));
+
+        // 2. Verify and rotate token
+        $restored = \VMS\Security\RememberMeService::verifyAndRotate(self::$testDb, $issued['cookie_value'], 3600);
+        $this->assertNotNull($restored, "Valid Remember Me cookie must restore user");
+        $this->assertSame($userId, $restored['user']['id']);
+        $this->assertTrue($restored['new_cookie_value'] !== $issued['cookie_value'], "Validator must rotate on verification");
+
+        // 3. Replaying the old (rotated-out) cookie must fail AND revoke all tokens for this user (theft protection)
+        $replayed = \VMS\Security\RememberMeService::verifyAndRotate(self::$testDb, $issued['cookie_value'], 3600);
+        $this->assertNull($replayed, "Replayed old validator must be rejected");
+        $this->assertSame(0, \VMS\Security\RememberMeService::countActiveTokensForUser(self::$testDb, $userId), "Replay attempt must revoke all active remember tokens for user");
+    }
 }

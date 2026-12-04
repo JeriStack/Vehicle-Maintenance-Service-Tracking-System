@@ -7,6 +7,7 @@ use VMS\Core\Csrf;
 use VMS\Core\Session;
 use VMS\Security\EmailNormalizer;
 use VMS\Security\PasswordHasher;
+use VMS\Security\RememberMeService;
 
 requireLogin();
 
@@ -76,8 +77,8 @@ try {
             $upd->execute([$newHash, $newAuthVersion, $userId]);
 
             // Revoke persistent remember-me tokens on password change
-            $delTokens = $pdo->prepare("DELETE FROM remember_tokens WHERE user_id = ?");
-            $delTokens->execute([$userId]);
+            RememberMeService::revokeAllForUser($pdo, $userId);
+            RememberMeService::clearAuthCookie();
 
             $logStmt = $pdo->prepare("INSERT INTO audit_logs (user_id, action, table_name, record_id) VALUES (?, ?, ?, ?)");
             $logStmt->execute([$userId, 'Password change', 'users', $userId]);
@@ -92,6 +93,20 @@ try {
             $_SESSION['flash_success'] = "Password updated securely.";
         }
         header("Location: " . BASE_URL . "auth/change_password.php");
+        exit;
+
+    } elseif ($action === 'revoke_remember_tokens') {
+        $revoked = RememberMeService::revokeAllForUser($pdo, $userId);
+        RememberMeService::clearAuthCookie();
+        RememberMeService::clearRememberedEmail();
+
+        $logStmt = $pdo->prepare("INSERT INTO audit_logs (user_id, action, table_name, record_id) VALUES (?, ?, ?, ?)");
+        $logStmt->execute([$userId, "Revoked {$revoked} Remember Me device token(s)", 'users', $userId]);
+
+        $_SESSION['flash_success'] = $revoked > 0
+            ? "Signed out {$revoked} remembered device(s). Future logins will require your password."
+            : "All remembered devices have been cleared.";
+        header("Location: " . BASE_URL . "settings/index.php");
         exit;
     }
 

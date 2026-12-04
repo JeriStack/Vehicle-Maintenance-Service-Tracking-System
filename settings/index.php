@@ -3,7 +3,11 @@
 $pageTitle = 'Settings';
 require_once __DIR__ . '/../includes/header.php';
 
-$userId = $_SESSION['user_id'];
+use VMS\Core\Csrf;
+use VMS\Security\RememberMeService;
+
+$userId = (int) $_SESSION['user_id'];
+$rememberedDevicesCount = 0;
 
 try {
     $pdo = Database::getInstance();
@@ -36,6 +40,9 @@ try {
         $stmtN->execute([$userId]);
         $notifs = $stmtN->fetch();
     }
+
+    // 4. Count active Remember Me devices
+    $rememberedDevicesCount = RememberMeService::countActiveTokensForUser($pdo, $userId);
     
 } catch (PDOException $e) {
     error_log("Settings Load Error: " . $e->getMessage(), 3, __DIR__ . '/../logs/app.log');
@@ -94,6 +101,33 @@ if (empty($_SESSION['csrf_token'])) {
                             </div>
                             
                             <button type="submit" class="btn btn-primary"><i class="bi bi-save me-1"></i> Save Profile</button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Remembered Devices / Persistent Login Control -->
+                <div class="card shadow-sm border-0 mt-4">
+                    <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                        <h6 class="m-0 fw-bold text-dark"><i class="bi bi-shield-check text-primary me-2"></i>Remembered Devices</h6>
+                        <span class="badge bg-secondary rounded-pill"><?php echo $rememberedDevicesCount; ?> active</span>
+                    </div>
+                    <div class="card-body p-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+                        <div>
+                            <div class="fw-medium text-dark">Persistent "Remember Me" Logins</div>
+                            <p class="small text-muted mb-0">
+                                <?php if ($rememberedDevicesCount > 0): ?>
+                                    You currently have <strong><?php echo $rememberedDevicesCount; ?></strong> remembered browser session(s) active for up to 30 days.
+                                <?php else: ?>
+                                    No browsers currently hold a persistent Remember Me token for your account.
+                                <?php endif; ?>
+                            </p>
+                        </div>
+                        <form action="<?php echo BASE_URL; ?>actions/profile_action.php" method="POST">
+                            <?php echo Csrf::field(); ?>
+                            <input type="hidden" name="action" value="revoke_remember_tokens">
+                            <button type="submit" class="btn btn-outline-danger btn-sm" <?php echo $rememberedDevicesCount === 0 ? 'disabled' : ''; ?>>
+                                <i class="bi bi-box-arrow-right me-1"></i> Forget All Devices
+                            </button>
                         </form>
                     </div>
                 </div>
