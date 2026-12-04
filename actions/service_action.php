@@ -6,8 +6,8 @@ require_once __DIR__ . '/../helpers/websocket_helper.php';
 
 use VMS\Core\Csrf;
 
-// Protect action route
-requireLogin();
+// Protect action route (Shop / Vehicle Owners only)
+requireUser();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header("Location: " . BASE_URL . "services/index.php");

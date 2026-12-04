@@ -2,10 +2,12 @@
 // actions/reset_password_action.php
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../helpers/validation.php';
+require_once __DIR__ . '/../helpers/mail_helper.php';
 
 use VMS\Core\Csrf;
 use VMS\Security\EmailNormalizer;
 use VMS\Security\PasswordHasher;
+use VMS\Security\RememberMeService;
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header("Location: " . BASE_URL . "auth/login.php");
@@ -57,7 +59,7 @@ try {
         exit;
     }
 
-    $userStmt = $pdo->prepare("SELECT id FROM users WHERE email_normalized = ? LIMIT 1");
+    $userStmt = $pdo->prepare("SELECT id, full_name, email FROM users WHERE email_normalized = ? LIMIT 1");
     $userStmt->execute([$emailNormalized]);
     $user = $userStmt->fetch();
 
@@ -79,8 +81,8 @@ try {
     $del->execute([$emailNormalized]);
 
     // 3. Invalidate all remember-me tokens
-    $delTokens = $pdo->prepare("DELETE FROM remember_tokens WHERE user_id = ?");
-    $delTokens->execute([$user['id']]);
+    RememberMeService::revokeAllForUser($pdo, (int) $user['id']);
+    RememberMeService::clearAuthCookie();
 
     // 4. Audit log
     $logStmt = $pdo->prepare("INSERT INTO audit_logs (user_id, action, table_name, record_id) VALUES (?, ?, ?, ?)");
@@ -88,6 +90,9 @@ try {
 
     $pdo->commit();
     Csrf::rotate();
+
+    // 5. Send security confirmation email via Mailpit/SMTP
+    MailHelper::sendPasswordChangedNotice($user['email'], $user['full_name']);
 
     $_SESSION['flash_success'] = "Your password has been successfully reset! You can now log in with your new password.";
     header("Location: " . BASE_URL . "auth/login.php");

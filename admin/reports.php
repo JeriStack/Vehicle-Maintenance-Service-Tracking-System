@@ -107,7 +107,7 @@ try {
                         </div>
                         <div class="col-sm-6 col-md-3">
                             <div class="p-3 border rounded bg-light">
-                                <h3 class="fw-bold text-warning mb-1">$<?php echo number_format($stats['total_cost'], 2); ?></h3>
+                                <h3 class="fw-bold text-warning mb-1">₱<?php echo number_format($stats['total_cost'], 2); ?></h3>
                                 <div class="text-muted small text-uppercase">Total Cost</div>
                             </div>
                         </div>
@@ -129,7 +129,7 @@ try {
                                         <tr>
                                             <td class="fw-medium"><?php echo date('F Y', strtotime($row['month'] . '-01')); ?></td>
                                             <td><?php echo $row['service_count']; ?></td>
-                                            <td>$<?php echo number_format($row['total_cost'], 2); ?></td>
+                                            <td>₱<?php echo number_format($row['total_cost'], 2); ?></td>
                                         </tr>
                                     <?php endforeach; ?>
                                 <?php else: ?>
@@ -158,7 +158,7 @@ try {
                     </form>
                     
                     <div class="alert alert-info py-2">
-                        <strong>Total Cost for Period:</strong> $<?php echo number_format($totalCost, 2); ?> 
+                        <strong>Total Cost for Period:</strong> ₱<?php echo number_format($totalCost, 2); ?> 
                         (<?php echo count($rangeServices); ?> services)
                     </div>
                     
@@ -181,7 +181,7 @@ try {
                                             <td><?php echo htmlspecialchars($s['owner_name']); ?></td>
                                             <td><?php echo htmlspecialchars($s['plate_number']); ?></td>
                                             <td><?php echo htmlspecialchars($s['service_type']); ?></td>
-                                            <td>$<?php echo number_format($s['cost'], 2); ?></td>
+                                            <td>₱<?php echo number_format($s['cost'], 2); ?></td>
                                         </tr>
                                     <?php endforeach; ?>
                                 <?php else: ?>

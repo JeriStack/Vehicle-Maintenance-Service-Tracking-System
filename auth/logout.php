@@ -1,9 +1,11 @@
 <?php
 // auth/logout.php
 require_once __DIR__ . '/../config/app.php';
+require_once __DIR__ . '/../includes/auth.php';
 
 use VMS\Core\Csrf;
 use VMS\Core\Session;
+use VMS\Security\RememberMeService;
 
 // Handle POST logout with CSRF protection
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -16,17 +18,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $userId = $_SESSION['user_id'] ?? null;
 
-    // Clear remember-me cookie and remove token from database
-    if (isset($_COOKIE['vms_remember'])) {
-        $parts = explode(':', $_COOKIE['vms_remember']);
-        if (count($parts) === 2) {
-            try {
-                $pdo = Database::getInstance();
-                $del = $pdo->prepare("DELETE FROM remember_tokens WHERE selector = ?");
-                $del->execute([$parts[0]]);
-            } catch (\Throwable) {}
-        }
-        setcookie('vms_remember', '', time() - 3600, '/');
+    // Clear remember-me persistent session cookie and revoke token from database
+    if (!empty($_COOKIE[RememberMeService::COOKIE_NAME])) {
+        try {
+            $pdo = Database::getInstance();
+            RememberMeService::revokeByCookie($pdo, (string) $_COOKIE[RememberMeService::COOKIE_NAME]);
+        } catch (\Throwable) {}
+        RememberMeService::clearAuthCookie();
     }
 
     if ($userId) {
@@ -37,11 +35,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } catch (\Throwable) {}
     }
 
-    // Invalidate and destroy session
-    Session::destroy();
-
-    // Start clean transient session for flash message
-    Session::start();
+    // Rotate cleanly into a fresh unauthenticated session (deletes old session file without cookie collision)
+    Session::resetForGuest();
     $_SESSION['flash_success'] = "You have been logged out successfully.";
 
     header("Location: " . BASE_URL . "auth/login.php");
@@ -101,7 +96,7 @@ $pageTitle = "Confirm Logout";
                 <button type="submit" class="btn btn-danger py-2 fw-semibold">
                     <i class="bi bi-box-arrow-right me-2"></i> Log Out
                 </button>
-                <a href="<?php echo BASE_URL; ?>dashboard/index.php" class="btn btn-outline-secondary py-2">
+                <a href="<?php echo dashboardUrlForRole(currentUserRole()); ?>" class="btn btn-outline-secondary py-2">
                     Cancel
                 </a>
             </div>

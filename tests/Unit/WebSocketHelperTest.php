@@ -59,5 +59,34 @@ class WebSocketHelperTest extends TestCase {
         $this->assertEquals(8080, WS_PORT);
         $this->assertStringContainsString('vms_websocket_secure_token_', WS_SECRET_KEY);
     }
+
+    public function testSignedAuthTokenRoundTripAndTamperRejection() {
+        $token = \WebSocketHelper::generateAuthToken(3, 'customer', 300);
+        $verified = \WebSocketHelper::verifyAuthToken($token);
+
+        $this->assertNotNull($verified);
+        $this->assertSame(3, $verified['user_id']);
+        $this->assertSame('customer', $verified['role']);
+
+        // Tampering with signature must fail
+        $tampered = substr($token, 0, -4) . 'dead';
+        $this->assertNull(\WebSocketHelper::verifyAuthToken($tampered));
+
+        // Invalid role must fail
+        $badRoleToken = \WebSocketHelper::generateAuthToken(9, 'superroot', 300);
+        $this->assertNull(\WebSocketHelper::verifyAuthToken($badRoleToken));
+    }
+
+    public function testBookingAndTransactionEventSignatures() {
+        $reflection = new \ReflectionClass(\WebSocketHelper::class);
+
+        $bookingMethod = $reflection->getMethod('bookingEvent');
+        $this->assertTrue($bookingMethod->isStatic());
+        $this->assertTrue($bookingMethod->isPublic());
+
+        $txMethod = $reflection->getMethod('transactionEvent');
+        $this->assertTrue($txMethod->isStatic());
+        $this->assertTrue($txMethod->isPublic());
+    }
 }
 

@@ -93,7 +93,7 @@ try {
                                 </td>
                                 <td><?php echo htmlspecialchars($s['service_type']); ?></td>
                                 <td><?php echo date('M d, Y', strtotime($s['service_date'])); ?></td>
-                                <td>$<?php echo number_format($s['cost'], 2); ?></td>
+                                <td>₱<?php echo number_format($s['cost'], 2); ?></td>
                                 <td>
                                     <?php if ($s['status'] === 'Completed'): ?>
                                         <span class="badge bg-success rounded-pill px-2">Completed</span>

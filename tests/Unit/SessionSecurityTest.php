@@ -5,6 +5,7 @@ namespace Tests\Unit;
 
 use Tests\TestCase;
 use VMS\Core\Config;
+use VMS\Core\Csrf;
 use VMS\Core\Session;
 
 /**
@@ -66,5 +67,20 @@ class SessionSecurityTest extends TestCase
 
         $this->assertFalse(isset($_SESSION['user_id']));
         $this->assertFalse(isset($_SESSION['role']));
+    }
+
+    public function testResetForGuestClearsUserAndSupportsImmediateCsrfValidation(): void
+    {
+        $_SESSION['user_id'] = 42;
+        $_SESSION['role'] = 'admin';
+        $_SESSION['last_activity'] = time() - 3600;
+
+        Session::resetForGuest();
+
+        $this->assertFalse(isset($_SESSION['user_id']));
+        $this->assertFalse(isset($_SESSION['role']));
+
+        $token = Csrf::token();
+        $this->assertTrue(Csrf::validate($token));
     }
 }

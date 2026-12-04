@@ -2,6 +2,9 @@
 // services/edit.php
 $pageTitle = 'Edit Service Record';
 require_once __DIR__ . '/../includes/header.php';
+requireUser();
+
+use VMS\Core\Csrf;
 
 if (!isset($_GET['id']) || !is_numeric($_GET['id'])) {
     $_SESSION['flash_error'] = "Invalid service record ID.";
@@ -43,10 +46,6 @@ try {
     exit;
 }
 
-// CSRF token
-if (empty($_SESSION['csrf_token'])) {
-    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-}
 ?>
 
 <div class="d-flex justify-content-between align-items-center mb-4">
@@ -59,7 +58,7 @@ if (empty($_SESSION['csrf_token'])) {
 <div class="card shadow-sm border-0 mb-5">
     <div class="card-body p-4">
         <form action="<?php echo BASE_URL; ?>actions/service_action.php" method="POST">
-            <input type="hidden" name="csrf_token" value="<?php echo $_SESSION['csrf_token']; ?>">
+            <?php echo Csrf::field(); ?>
             <input type="hidden" name="action" value="update">
             <input type="hidden" name="service_id" value="<?php echo $service['id']; ?>">
             
@@ -122,7 +121,7 @@ if (empty($_SESSION['csrf_token'])) {
                     <input type="text" class="form-control" id="service_provider" name="service_provider" value="<?php echo htmlspecialchars($service['service_provider'] ?? ''); ?>">
                 </div>
                 <div class="col-md-6 mb-3">
-                    <label for="cost" class="form-label fw-medium">Cost ($) <span class="text-danger">*</span></label>
+                    <label for="cost" class="form-label fw-medium">Cost (₱) <span class="text-danger">*</span></label>
                     <input type="number" class="form-control" id="cost" name="cost" required min="0" step="0.01" value="<?php echo htmlspecialchars($service['cost']); ?>">
                 </div>
             </div>

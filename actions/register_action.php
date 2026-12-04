@@ -19,8 +19,10 @@ if (!Csrf::validate($submittedCsrf)) {
     exit;
 }
 
-// 2. Reject and ignore client-supplied role parameters to prevent privilege escalation
+// 2. Reject and ignore privileged role parameters; only 'user' or 'customer' allowed publicly
 unset($_POST['role'], $_POST['is_admin'], $_POST['is_superuser'], $_POST['permissions']);
+$requestedType = trim((string) ($_POST['account_type'] ?? 'user'));
+$assignedRole = ($requestedType === 'customer') ? 'customer' : 'user';
 
 $fullName = trim((string) ($_POST['full_name'] ?? ''));
 $rawEmail = (string) ($_POST['email'] ?? '');
@@ -66,14 +68,14 @@ try {
     
     $pdo->beginTransaction();
     
-    // 6. Explicitly insert with role = 'user' (VEHICLE_OWNER) and status = 'active'
+    // 6. Explicitly insert with validated non-admin role ('user' or 'customer') and status = 'active'
     $stmt = $pdo->prepare("
         INSERT INTO users (
             full_name, email, email_normalized, password, phone, 
             role, status, auth_version, created_at
-        ) VALUES (?, ?, ?, ?, ?, 'user', 'active', 1, NOW())
+        ) VALUES (?, ?, ?, ?, ?, ?, 'active', 1, NOW())
     ");
-    $stmt->execute([$fullName, trim($rawEmail), $emailNormalized, $hashedPassword, $phone ?: null]);
+    $stmt->execute([$fullName, trim($rawEmail), $emailNormalized, $hashedPassword, $phone ?: null, $assignedRole]);
     $userId = (int) $pdo->lastInsertId();
     
     // 7. Create default notification settings and vehicle preferences
@@ -84,8 +86,9 @@ try {
     $stmtPrefs->execute([$userId]);
     
     // 8. Audit Log
+    $roleLabel = $assignedRole === 'customer' ? 'Customer' : 'Vehicle Owner';
     $logStmt = $pdo->prepare("INSERT INTO audit_logs (user_id, action, table_name, record_id) VALUES (?, ?, 'users', ?)");
-    $logStmt->execute([$userId, 'Vehicle Owner registered account', $userId]);
+    $logStmt->execute([$userId, "{$roleLabel} registered account", $userId]);
     
     $pdo->commit();
     

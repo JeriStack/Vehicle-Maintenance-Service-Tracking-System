@@ -1,23 +1,36 @@
 <?php
 // includes/header.php
+// Start an unbounded output buffer so role guards and page redirects after header.php never fail with "headers already sent"
+ob_start();
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/auth.php';
 
 // Protect pages that include header (unless specifically allowed)
 requireLogin();
 
-// Generate automatic reminders
+// Generate automatic vehicle maintenance reminders (Shop / Vehicle Owners only)
 require_once __DIR__ . '/../helpers/notification_helper.php';
-NotificationHelper::generateReminders($_SESSION['user_id']);
+require_once __DIR__ . '/../helpers/websocket_helper.php';
+if (($_SESSION['role'] ?? '') === 'user') {
+    NotificationHelper::generateReminders($_SESSION['user_id']);
+}
 
-// Fetch unread notifications count
+// Fetch unread notifications count & push preference
 $unreadCount = 0;
+$pushNotificationsEnabled = true;
 if (isset($_SESSION['user_id'])) {
     try {
         $pdo = Database::getInstance();
         $stmt = $pdo->prepare("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = 0");
         $stmt->execute([$_SESSION['user_id']]);
         $unreadCount = $stmt->fetchColumn();
+
+        $pStmt = $pdo->prepare("SELECT push_notifications FROM notification_settings WHERE user_id = ? LIMIT 1");
+        $pStmt->execute([$_SESSION['user_id']]);
+        $pVal = $pStmt->fetchColumn();
+        if ($pVal !== false) {
+            $pushNotificationsEnabled = ((int) $pVal === 1);
+        }
     } catch (PDOException $e) {
         // Ignore error for UI
     }
@@ -65,6 +78,8 @@ if (isset($_SESSION['user_id'])) {
             userName: <?php echo json_encode($_SESSION['user_name'] ?? ''); ?>,
             userRole: <?php echo json_encode($_SESSION['role'] ?? 'guest'); ?>,
             csrfToken: <?php echo json_encode($_SESSION['csrf_token'] ?? ''); ?>,
+            wsToken: <?php echo json_encode(isset($_SESSION['user_id'], $_SESSION['role']) ? WebSocketHelper::generateAuthToken((int)$_SESSION['user_id'], (string)$_SESSION['role']) : ''); ?>,
+            pushEnabled: <?php echo $pushNotificationsEnabled ? 'true' : 'false'; ?>,
             wsHost: <?php echo json_encode(defined('WS_CLIENT_HOST') ? WS_CLIENT_HOST : 'localhost'); ?>,
             wsPort: <?php echo defined('WS_CLIENT_PORT') ? (int)WS_CLIENT_PORT : 8080; ?>,
             wsFallbackPoll: <?php echo defined('WS_FALLBACK_POLL_MS') ? (int)WS_FALLBACK_POLL_MS : 15000; ?>

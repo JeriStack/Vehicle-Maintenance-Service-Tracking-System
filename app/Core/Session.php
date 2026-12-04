@@ -182,6 +182,20 @@ class Session
         return $current === $expectedVersion;
     }
 
+    /**
+     * Wipe all authenticated session data and transition cleanly to a brand-new guest session ID
+     * without emitting conflicting delete + recreate Set-Cookie headers in the same response.
+     */
+    public static function resetForGuest(): void
+    {
+        self::start();
+        $_SESSION = [];
+
+        if (session_status() === PHP_SESSION_ACTIVE && !headers_sent() && php_sapi_name() !== 'cli') {
+            session_regenerate_id(true);
+        }
+    }
+
     public static function destroy(): void
     {
         $_SESSION = [];

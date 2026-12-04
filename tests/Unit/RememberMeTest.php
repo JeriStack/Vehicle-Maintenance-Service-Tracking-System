@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use Tests\TestCase;
+use VMS\Security\RememberMeService;
 
 class RememberMeTest extends TestCase {
 
@@ -43,6 +44,39 @@ class RememberMeTest extends TestCase {
 
         $pastExpires = date('Y-m-d H:i:s', time() - 3600);
         $this->assertTrue(strtotime($pastExpires) < time());
+    }
+
+    public function testParseCookieValidatesExactHexFormat() {
+        $selector = bin2hex(random_bytes(16));
+        $validator = bin2hex(random_bytes(32));
+
+        $parsed = RememberMeService::parseCookie($selector . ':' . $validator);
+        $this->assertNotNull($parsed);
+        $this->assertSame($selector, $parsed['selector']);
+        $this->assertSame($validator, $parsed['validator']);
+
+        // Reject malformed, short, non-hex, or multi-colon cookies
+        $this->assertNull(RememberMeService::parseCookie(null));
+        $this->assertNull(RememberMeService::parseCookie(''));
+        $this->assertNull(RememberMeService::parseCookie('not-a-valid-token'));
+        $this->assertNull(RememberMeService::parseCookie('short:token'));
+        $this->assertNull(RememberMeService::parseCookie($selector . ':' . $validator . ':extra'));
+    }
+
+    public function testRememberedEmailValidationAndRetrieval() {
+        $savedCookie = $_COOKIE[RememberMeService::EMAIL_COOKIE_NAME] ?? null;
+
+        $_COOKIE[RememberMeService::EMAIL_COOKIE_NAME] = '  Demo@Example.COM  ';
+        $this->assertSame('demo@example.com', RememberMeService::getRememberedEmail());
+
+        $_COOKIE[RememberMeService::EMAIL_COOKIE_NAME] = 'not-an-email<script>';
+        $this->assertSame('', RememberMeService::getRememberedEmail());
+
+        if ($savedCookie === null) {
+            unset($_COOKIE[RememberMeService::EMAIL_COOKIE_NAME]);
+        } else {
+            $_COOKIE[RememberMeService::EMAIL_COOKIE_NAME] = $savedCookie;
+        }
     }
 }
 

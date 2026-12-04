@@ -3,6 +3,8 @@
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../includes/auth.php';
 
+use VMS\Core\Csrf;
+
 requireGuest();
 
 $token = (string) ($_GET['token'] ?? '');
@@ -34,10 +36,7 @@ try {
     exit;
 }
 
-// Generate CSRF token
-if (empty($_SESSION['csrf_token'])) {
-    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-}
+$csrfField = Csrf::field();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -62,7 +61,7 @@ if (empty($_SESSION['csrf_token'])) {
         <?php require_once __DIR__ . '/../includes/flash.php'; displayFlashMessages(); ?>
         
         <form action="<?php echo BASE_URL; ?>actions/reset_password_action.php" method="POST" class="auth-form">
-            <input type="hidden" name="csrf_token" value="<?php echo $_SESSION['csrf_token']; ?>">
+            <?php echo $csrfField; ?>
             <input type="hidden" name="token" value="<?php echo htmlspecialchars($token, ENT_QUOTES, 'UTF-8'); ?>">
             <input type="hidden" name="email" value="<?php echo htmlspecialchars($email, ENT_QUOTES, 'UTF-8'); ?>">
             

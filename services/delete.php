@@ -2,6 +2,9 @@
 // services/delete.php
 $pageTitle = 'Delete Service Record';
 require_once __DIR__ . '/../includes/header.php';
+requireUser();
+
+use VMS\Core\Csrf;
 
 if (!isset($_GET['id']) || !is_numeric($_GET['id'])) {
     $_SESSION['flash_error'] = "Invalid service record ID.";
@@ -37,10 +40,6 @@ try {
     exit;
 }
 
-// CSRF token
-if (empty($_SESSION['csrf_token'])) {
-    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-}
 ?>
 
 <div class="row justify-content-center mt-5">
@@ -55,14 +54,14 @@ if (empty($_SESSION['csrf_token'])) {
                     <strong><?php echo htmlspecialchars($service['service_type']); ?></strong><br>
                     Vehicle: <?php echo htmlspecialchars($service['make'] . ' ' . $service['model']); ?><br>
                     Date: <?php echo date('M d, Y', strtotime($service['service_date'])); ?><br>
-                    Cost: $<?php echo number_format($service['cost'], 2); ?>
+                    Cost: ₱<?php echo number_format($service['cost'], 2); ?>
                 </p>
                 <div class="alert alert-warning text-start">
                     <i class="bi bi-info-circle-fill me-2"></i> This action is irreversible. The record will be permanently removed from the service history.
                 </div>
                 
                 <form action="<?php echo BASE_URL; ?>actions/service_action.php" method="POST" class="mt-4">
-                    <input type="hidden" name="csrf_token" value="<?php echo $_SESSION['csrf_token']; ?>">
+                    <?php echo Csrf::field(); ?>
                     <input type="hidden" name="action" value="delete">
                     <input type="hidden" name="service_id" value="<?php echo $service['id']; ?>">
                     

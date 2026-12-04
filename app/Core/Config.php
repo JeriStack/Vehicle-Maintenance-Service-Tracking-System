@@ -64,13 +64,15 @@ class Config
                 'port' => (int) Env::get('WEBSOCKET_PORT', 8080),
             ],
             'mail' => [
-                'mailer' => (string) Env::get('MAIL_MAILER', 'log'),
+                'mailer' => (string) Env::get('MAIL_MAILER', 'smtp'),
                 'host' => (string) Env::get('MAIL_HOST', '127.0.0.1'),
                 'port' => (int) Env::get('MAIL_PORT', 1025),
                 'username' => (string) Env::get('MAIL_USERNAME', ''),
                 'password' => (string) Env::get('MAIL_PASSWORD', ''),
+                'encryption' => (string) (Env::get('MAIL_ENCRYPTION', '') ?? ''),
                 'from_address' => (string) Env::get('MAIL_FROM_ADDRESS', 'noreply@vms.local'),
                 'from_name' => (string) Env::get('MAIL_FROM_NAME', 'VMS Tracker'),
+                'mailpit_ui_url' => (string) Env::get('MAILPIT_UI_URL', 'http://localhost:8025'),
             ],
         ];
 

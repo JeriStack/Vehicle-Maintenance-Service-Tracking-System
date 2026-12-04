@@ -2,6 +2,7 @@
 // reports/yearly.php
 $pageTitle = 'Yearly Summary Report';
 require_once __DIR__ . '/../includes/header.php';
+requireUser();
 
 $userId = $_SESSION['user_id'];
 
@@ -60,7 +61,7 @@ try {
                                     <span class="badge bg-primary rounded-pill"><?php echo $row['service_count']; ?></span>
                                 </td>
                                 <td class="text-end pe-4 text-danger fw-bold fs-5">
-                                    $<?php echo number_format($row['total_cost'], 2); ?>
+                                    ₱<?php echo number_format($row['total_cost'], 2); ?>
                                 </td>
                             </tr>
                         <?php endforeach; ?>

@@ -24,7 +24,7 @@
     <!-- Custom JS -->
     <script src="<?php echo BASE_URL; ?>assets/js/app.js?v=<?php echo filemtime(__DIR__ . '/../assets/js/app.js'); ?>"></script>
     <!-- Real-time WebSocket Client -->
-    <script src="<?php echo BASE_URL; ?>assets/js/notifications.js"></script>
+    <script src="<?php echo BASE_URL; ?>assets/js/notifications.js?v=<?php echo filemtime(__DIR__ . '/../assets/js/notifications.js'); ?>"></script>
 
     <!-- Real-time Floating Toast Container -->
     <div aria-live="polite" aria-atomic="true" class="position-relative">

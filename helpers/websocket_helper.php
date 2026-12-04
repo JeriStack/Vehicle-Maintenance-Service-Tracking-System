@@ -72,6 +72,133 @@ class WebSocketHelper {
     }
 
     /**
+     * Generate an HMAC-SHA256 signed WebSocket authentication token for a logged-in user.
+     * Format: base64url(json_payload).hmac_hex
+     */
+    public static function generateAuthToken(int $userId, string $role, int $ttlSeconds = 43200): string {
+        $payload = json_encode([
+            'uid'  => $userId,
+            'role' => $role,
+            'exp'  => time() + max(60, $ttlSeconds),
+        ], JSON_UNESCAPED_SLASHES);
+
+        $encoded = rtrim(strtr(base64_encode((string) $payload), '+/', '-_'), '=');
+        $sig = hash_hmac('sha256', $encoded, WS_SECRET_KEY);
+        return $encoded . '.' . $sig;
+    }
+
+    /**
+     * Verify a signed WebSocket authentication token and return ['user_id' => int, 'role' => string] or null.
+     */
+    public static function verifyAuthToken(?string $token): ?array {
+        if (!is_string($token) || $token === '' || !str_contains($token, '.')) {
+            return null;
+        }
+
+        $parts = explode('.', $token, 2);
+        if (count($parts) !== 2) {
+            return null;
+        }
+
+        [$encoded, $sig] = $parts;
+        $expected = hash_hmac('sha256', $encoded, WS_SECRET_KEY);
+        if (!hash_equals($expected, $sig)) {
+            return null;
+        }
+
+        $padded = strtr($encoded, '-_', '+/');
+        $padLen = strlen($padded) % 4;
+        if ($padLen > 0) {
+            $padded .= str_repeat('=', 4 - $padLen);
+        }
+
+        $decoded = base64_decode($padded, true);
+        if ($decoded === false) {
+            return null;
+        }
+
+        $data = json_decode($decoded, true);
+        if (!is_array($data) || empty($data['uid']) || empty($data['role']) || empty($data['exp'])) {
+            return null;
+        }
+
+        if ((int) $data['exp'] < time()) {
+            return null;
+        }
+
+        $role = (string) $data['role'];
+        if (!in_array($role, ['user', 'admin', 'customer'], true)) {
+            return null;
+        }
+
+        return [
+            'user_id' => (int) $data['uid'],
+            'role'    => $role,
+        ];
+    }
+
+    /**
+     * Broadcast a booking lifecycle event (toast notification + structured live progress update).
+     */
+    public static function bookingEvent(
+        int $targetUserId,
+        string $title,
+        string $message,
+        array $bookingData,
+        string $type = 'BOOKING_UPDATE',
+        bool $notifyAdmin = true
+    ): bool {
+        $extra = array_merge($bookingData, [
+            'booking_id' => isset($bookingData['booking_id']) ? (int) $bookingData['booking_id'] : (int) ($bookingData['id'] ?? 0),
+        ]);
+
+        self::notifyUser($targetUserId, $title, $message, $type, $extra);
+        self::broadcast('user_' . $targetUserId, 'booking_updated', $extra);
+
+        if ($notifyAdmin) {
+            self::notifyAdmin('booking_updated', array_merge($extra, [
+                'title'   => $title,
+                'message' => $message,
+                'type'    => $type,
+            ]));
+        }
+
+        return true;
+    }
+
+    /**
+     * Broadcast a customer transaction / payment event to owner, admin, and optional linked customer.
+     */
+    public static function transactionEvent(
+        int $ownerId,
+        ?int $customerId,
+        string $title,
+        string $message,
+        array $txData,
+        string $type = 'PAYMENT',
+        bool $notifyAdmin = true
+    ): bool {
+        self::broadcast('user_' . $ownerId, 'transaction_updated', $txData);
+
+        if ($customerId !== null && $customerId > 0) {
+            self::notifyUser($customerId, $title, $message, $type, $txData);
+            if (!empty($txData['booking_id'])) {
+                self::broadcast('user_' . $customerId, 'booking_updated', $txData);
+            }
+        }
+
+        if ($notifyAdmin) {
+            self::notifyAdmin('transaction_updated', array_merge($txData, [
+                'title'   => $title,
+                'message' => $message,
+                'type'    => $type,
+            ]));
+        }
+
+        return true;
+    }
+
+    /**
      * Notify clients of service record additions or modifications
      */
     public static function serviceUpdated($userId, array $serviceData) {

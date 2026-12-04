@@ -2,6 +2,7 @@
 // maintenance/index.php
 $pageTitle = 'Maintenance Tracking';
 require_once __DIR__ . '/../includes/header.php';
+requireUser();
 
 $userId = $_SESSION['user_id'];
 

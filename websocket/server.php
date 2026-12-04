@@ -16,6 +16,7 @@ ob_implicit_flush();
 
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../config/websocket.php';
+require_once __DIR__ . '/../helpers/websocket_helper.php';
 
 class WebSocketServer {
     private $host;
@@ -36,12 +37,13 @@ class WebSocketServer {
     }
 
     public function run() {
-        $context = stream_context_create([
-            'socket' => [
-                'so_reuseport' => 1,
-                'backlog'      => 128
-            ]
-        ]);
+        $socketOptions = [
+            'backlog' => 128,
+        ];
+        if (DIRECTORY_SEPARATOR !== '\\') {
+            $socketOptions['so_reuseport'] = 1;
+        }
+        $context = stream_context_create(['socket' => $socketOptions]);
 
         $bindAddress = "tcp://{$this->host}:{$this->port}";
         $this->masterSocket = @stream_socket_server(
@@ -143,7 +145,8 @@ class WebSocketServer {
             'user_id'   => null,
             'role'      => 'guest',
             'connected' => time(),
-            'last_ping' => time()
+            'last_ping' => time(),
+            'buffer'    => '',
         ];
 
         // Subscribe to public channel by default
@@ -178,16 +181,17 @@ class WebSocketServer {
 
             $this->log("Client #{$socketId} completed WebSocket handshake (URI: {$requestUri})");
 
-            // Extract potential query params from URI for instant auth (e.g. ?user_id=1&role=user)
+            // Authenticate immediately if a valid signed token was supplied in query string (?token=...)
             $parsedUrl = parse_url($requestUri);
             if (isset($parsedUrl['query'])) {
                 parse_str($parsedUrl['query'], $queryParams);
-                if (!empty($queryParams['user_id'])) {
-                    $this->authenticateClient(
-                        $socketId,
-                        (int)$queryParams['user_id'],
-                        $queryParams['role'] ?? 'user'
-                    );
+                if (!empty($queryParams['token']) && is_string($queryParams['token'])) {
+                    $verified = WebSocketHelper::verifyAuthToken($queryParams['token']);
+                    if ($verified !== null) {
+                        $this->authenticateClient($socketId, $verified['user_id'], $verified['role']);
+                    } else {
+                        $this->log("Client #{$socketId} supplied invalid/expired handshake token", "WARN");
+                    }
                 }
             }
 
@@ -225,35 +229,48 @@ class WebSocketServer {
     }
 
     private function handleWebSocketFrame($socketId, $socket, $data) {
-        $frame = $this->decodeFrame($data);
-        if (!$frame) {
+        if (!isset($this->clientInfo[$socketId])) {
             return;
         }
 
-        $opcode = $frame['opcode'];
-        $payload = $frame['payload'];
+        $this->clientInfo[$socketId]['buffer'] .= $data;
 
-        switch ($opcode) {
-            case 1: // Text frame
-                $this->handleClientMessage($socketId, $payload);
-                break;
+        while (isset($this->clientInfo[$socketId]) && strlen($this->clientInfo[$socketId]['buffer']) >= 2) {
+            $frame = $this->decodeFrame($this->clientInfo[$socketId]['buffer']);
+            if (!$frame) {
+                // Wait for remaining bytes of partial frame (guard against oversized garbage > 1MB)
+                if (strlen($this->clientInfo[$socketId]['buffer']) > 1048576) {
+                    $this->disconnect($socketId, "Frame buffer overflow");
+                }
+                return;
+            }
 
-            case 2: // Binary frame (not used here)
-                break;
+            $this->clientInfo[$socketId]['buffer'] = substr($this->clientInfo[$socketId]['buffer'], $frame['length']);
+            $opcode = $frame['opcode'];
+            $payload = $frame['payload'];
 
-            case 8: // Connection Close
-                $this->disconnect($socketId, "Received close frame from client");
-                break;
+            switch ($opcode) {
+                case 1: // Text frame
+                    $this->handleClientMessage($socketId, $payload);
+                    break;
 
-            case 9: // Ping
-                $pongFrame = $this->encodeFrame($payload, 'pong');
-                @fwrite($socket, $pongFrame);
-                $this->clientInfo[$socketId]['last_ping'] = time();
-                break;
+                case 2: // Binary frame (not used here)
+                    break;
 
-            case 10: // Pong
-                $this->clientInfo[$socketId]['last_ping'] = time();
-                break;
+                case 8: // Connection Close
+                    $this->disconnect($socketId, "Received close frame from client");
+                    return;
+
+                case 9: // Ping
+                    $pongFrame = $this->encodeFrame($payload, 'pong');
+                    @fwrite($socket, $pongFrame);
+                    $this->clientInfo[$socketId]['last_ping'] = time();
+                    break;
+
+                case 10: // Pong
+                    $this->clientInfo[$socketId]['last_ping'] = time();
+                    break;
+            }
         }
     }
 
@@ -266,10 +283,16 @@ class WebSocketServer {
         $action = $data['action'] ?? $data['type'] ?? '';
 
         if ($action === 'auth' || $action === 'subscribe') {
-            $userId = isset($data['user_id']) ? (int)$data['user_id'] : null;
-            $role = $data['role'] ?? 'user';
-            if ($userId) {
-                $this->authenticateClient($socketId, $userId, $role);
+            $token = isset($data['token']) && is_string($data['token']) ? $data['token'] : '';
+            $verified = WebSocketHelper::verifyAuthToken($token);
+            if ($verified !== null) {
+                $this->authenticateClient($socketId, $verified['user_id'], $verified['role']);
+            } else {
+                $this->log("Client #{$socketId} rejected: invalid or missing signed WebSocket auth token", "WARN");
+                $this->sendToSocket($socketId, json_encode([
+                    'event' => 'auth_error',
+                    'data'  => ['message' => 'Authentication failed. Please reload the page.']
+                ]));
             }
         } elseif ($action === 'ping') {
             $this->sendToSocket($socketId, json_encode(['event' => 'pong', 'time' => time()]));
@@ -446,6 +469,8 @@ class WebSocketServer {
             }
         } catch (\Throwable $e) {
             $this->log("Error processing realtime_events queue: " . $e->getMessage(), "ERROR");
+            // Drop stale PDO handle so next cycle reconnects cleanly
+            $this->dbPdo = null;
         }
     }
 

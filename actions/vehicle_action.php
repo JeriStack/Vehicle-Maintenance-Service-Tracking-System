@@ -6,8 +6,8 @@ require_once __DIR__ . '/../helpers/websocket_helper.php';
 
 use VMS\Core\Csrf;
 
-// Protect action route
-requireLogin();
+// Protect action route (Shop / Vehicle Owners only)
+requireUser();
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header("Location: " . BASE_URL . "vehicles/index.php");
@@ -166,10 +166,18 @@ try {
     
 } catch (PDOException $e) {
     error_log("Vehicle Action Error: " . $e->getMessage(), 3, __DIR__ . '/../logs/app.log');
-    $_SESSION['flash_error'] = "A database error occurred. Please try again.";
+    $sqlState = (string) $e->getCode();
+    $driverCode = (int) ($e->errorInfo[1] ?? 0);
+    if ($sqlState === '23000' && $driverCode === 1062) {
+        $_SESSION['flash_error'] = "A vehicle with that plate number already exists in your fleet.";
+    } else {
+        $_SESSION['flash_error'] = "A database error occurred. Please try again.";
+    }
     
     if ($action === 'create') {
         header("Location: " . BASE_URL . "vehicles/create.php");
+    } elseif ($action === 'update' && !empty($_POST['vehicle_id'])) {
+        header("Location: " . BASE_URL . "vehicles/edit.php?id=" . (int) $_POST['vehicle_id']);
     } else {
         header("Location: " . BASE_URL . "vehicles/index.php");
     }
