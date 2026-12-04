@@ -57,10 +57,10 @@ $rememberChecked = $rememberedEmail !== '';
             </div>
 
             <div class="d-flex justify-content-between align-items-center mb-4">
-                <div class="form-check mb-0" title="Stay signed in for 30 days and remember your email on this device">
+                <div class="form-check mb-0" title="Stay signed in and remember your email on this device">
                     <input class="form-check-input" type="checkbox" name="remember_me" id="remember_me" value="1" <?php echo $rememberChecked ? 'checked' : ''; ?>>
                     <label class="form-check-label small user-select-none" for="remember_me">
-                        Remember me <span class="text-muted">(30 days)</span>
+                        Remember me
                     </label>
                 </div>
                 <a href="<?php echo BASE_URL; ?>auth/forgot_password.php" class="text-decoration-none small">Forgot password?</a>
