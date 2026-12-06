@@ -33,7 +33,7 @@ $rememberChecked = $rememberedEmail !== '';
                 <div class="auth-split-brand-top">
                     <div class="auth-split-brand-mark">
                         <img src="<?php echo BASE_URL; ?>assets/images/logo.png" alt="VMS Tracker Logo" class="auth-split-logo">
-                        <span class="auth-split-brand-name">Vehicle Maintenance &amp; Service Platform</span>
+                        <span class="auth-split-brand-name">VMS TRACKER</span>
                     </div>
                 </div>
 
@@ -87,7 +87,7 @@ $rememberChecked = $rememberedEmail !== '';
             <div class="auth-split-form-wrap">
                 <div class="auth-split-mobile-brand">
                     <img src="<?php echo BASE_URL; ?>assets/images/logo.png" alt="VMS Tracker Logo" class="auth-split-mobile-logo">
-                    <span>Vehicle Maintenance &amp; Service Platform</span>
+                    <span>VMS TRACKER</span>
                 </div>
 
                 <header class="auth-split-form-header">

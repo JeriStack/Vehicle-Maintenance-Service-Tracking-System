@@ -1020,11 +1020,10 @@ body:not(.auth-page).bg-light {
 }
 
 .auth-split-brand-name {
-    font-size: 0.96rem;
-    font-weight: 700;
-    letter-spacing: 0.01em;
+    font-size: 1rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
     color: #ffffff;
-    line-height: 1.25;
 }
 
 .auth-split-hero {
@@ -1160,11 +1159,10 @@ body:not(.auth-page).bg-light {
 }
 
 .auth-split-mobile-brand span {
-    font-size: 0.95rem;
-    font-weight: 700;
-    letter-spacing: 0.01em;
+    font-size: 1rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
     color: #ffffff;
-    line-height: 1.25;
 }
 
 .auth-split-form-header {
