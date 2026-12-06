@@ -33,15 +33,11 @@ $rememberChecked = $rememberedEmail !== '';
                 <div class="auth-split-brand-top">
                     <div class="auth-split-brand-mark">
                         <img src="<?php echo BASE_URL; ?>assets/images/logo.png" alt="VMS Tracker Logo" class="auth-split-logo">
-                        <span class="auth-split-brand-name">VMS TRACKER</span>
+                        <span class="auth-split-brand-name">Vehicle Maintenance &amp; Service Platform</span>
                     </div>
                 </div>
 
                 <div class="auth-split-hero">
-                    <span class="auth-split-eyebrow">
-                        <i class="bi bi-speedometer2" aria-hidden="true"></i>
-                        Vehicle Maintenance &amp; Service Platform
-                    </span>
                     <h1 class="auth-split-headline">
                         Keep every vehicle &amp; service <span class="auth-split-headline-accent">right on schedule.</span>
                     </h1>
@@ -91,7 +87,7 @@ $rememberChecked = $rememberedEmail !== '';
             <div class="auth-split-form-wrap">
                 <div class="auth-split-mobile-brand">
                     <img src="<?php echo BASE_URL; ?>assets/images/logo.png" alt="VMS Tracker Logo" class="auth-split-mobile-logo">
-                    <span>VMS TRACKER</span>
+                    <span>Vehicle Maintenance &amp; Service Platform</span>
                 </div>
 
                 <header class="auth-split-form-header">
