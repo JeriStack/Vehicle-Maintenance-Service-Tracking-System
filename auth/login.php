@@ -38,10 +38,6 @@ $rememberChecked = $rememberedEmail !== '';
                 </div>
 
                 <div class="auth-split-hero">
-                    <span class="auth-split-eyebrow">
-                        <i class="bi bi-speedometer2" aria-hidden="true"></i>
-                        Vehicle Maintenance &amp; Service Platform
-                    </span>
                     <h1 class="auth-split-headline">
                         Keep every vehicle &amp; service <span class="auth-split-headline-accent">right on schedule.</span>
                     </h1>
