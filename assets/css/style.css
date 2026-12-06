@@ -997,9 +997,16 @@ body:not(.auth-page).bg-light {
     gap: 1.15rem;
 }
 
+.auth-split-brand-top {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+}
+
 .auth-split-brand-mark {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 0.55rem;
 }
 
